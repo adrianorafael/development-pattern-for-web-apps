@@ -66,7 +66,7 @@ mesmas exigências de segurança, ambiente, migração, deploy e teste.
 | RF-024 | Exige código limpo em camadas com a dependência apontando para dentro, padrões de projeto só onde resolvem um problema do código, TypeScript estrito, desempenho no código (sem busca em cascata, `'use client'` só nas folhas) e teste unitário do desenvolvedor no mesmo commit. |
 | RF-025 | Exige interface que passe pelas dez heurísticas de usabilidade, pelos princípios da Gestalt, pela WCAG 2.2 nível AA e pelo orçamento dos Core Web Vitals, com o designer de UX revisando e o QA provando no preview. |
 | RF-026 | Faz o agente instalar e manter atualizadas as skills de `NVIDIA/SkillSpector`, `cloudflare/security-audit-skill`, `supabase/agent-skills` e `vercel-labs/agent-skills`, sempre do repositório original, varridas com o SkillSpector antes de instalar e a cada atualização, com o commit em `skills-lock.json`, sem duplicar o que um plugin já embute, e sempre abaixo das regras R1 a R21. |
-| RF-027 | Mantém o `SKILL.md` dentro do formato Agent Skills: descrição com até 1.024 caracteres e corpo abaixo de 500 linhas, com a profundidade nas referências. |
+| RF-027 | Mantém o `SKILL.md` dentro do formato Agent Skills: descrição com até 1.024 caracteres, corpo abaixo de 500 linhas e perto do teto recomendado de 5.000 tokens (cerca de 17 mil caracteres em pt-BR), com cada regra numa linha e o texto integral em `references/regras-na-integra.md`; no Claude Code, `when_to_use` recupera os gatilhos que não cabem na descrição, sem passar dos 1.536 caracteres somados. |
 
 ## 4. Requisitos não funcionais
 
@@ -83,7 +83,7 @@ mesmas exigências de segurança, ambiente, migração, deploy e teste.
 
 ```
 SKILL.md            21 regras · 8 fases (0 a 7) · 3 portões · 6 perguntas de bootstrap
-references/         22 documentos, um por área de risco
+references/         23 documentos, um por área de risco, mais o texto integral das regras
 assets/templates/   29 arquivos copiáveis
 assets/agents/      8 papéis do squad
 assets/scripts/     4 scanners executáveis
@@ -197,7 +197,7 @@ RF-018
 | CT-006 | RF-009 | Num Supabase local, `npx supabase db reset` aplica `migration.sql.template` e `politicas-rls.sql.template` sem erro; `npx supabase migration list` mostra cada uma uma vez |
 | CT-007 | RF-010 | `next.config.ts.template` passa em `npx tsc --noEmit` e só usa chaves que existem em `NextConfig` do `next@16.4.0` |
 | CT-008 | não se aplica | `pages.yml` é YAML válido |
-| CT-009 | não se aplica | Contagens (21 regras, 22 referências, 29 templates, 8 papéis, 4 scanners, 6 perguntas de bootstrap) batem entre SKILL, README e página |
+| CT-009 | não se aplica | Contagens (21 regras, 23 referências, 29 templates, 8 papéis, 4 scanners, 6 perguntas de bootstrap) batem entre SKILL, README e página |
 | CT-013 | RF-016 | `scan-linguagem.sh` acusa travessão e muleta em fixture ruim, e passa limpo no bom |
 | CT-014 | RF-016 | Repositório inteiro sem travessão fora das citações em crases |
 | CT-015 | RF-016 | Página justificada com hifenização em 1440 px, à esquerda em 375 px |
@@ -219,7 +219,7 @@ RF-018
 | CT-028 | RF-023 | A tabela de nível do `squad-multiagente.md` exige, em N1, um verificador independente; nenhum papel aprova portão |
 | CT-029 | RF-024, RF-025 | O roteamento do `SKILL.md` aponta para `codigo-limpo-e-padroes.md` e `interface-usavel-e-acessivel.md`, e os limites citados (LCP 2,5 s, INP 200 ms, CLS 0,1, alvo de 24 px, contraste 4,5:1 e 3:1) batem com web.dev e com a WCAG 2.2 |
 | CT-030 | RF-026 | A Fase 0 do `SKILL.md` lista os quatro repositórios de skills com link para o GitHub original; `skills-do-ecossistema.md` traz o commit conferido de cada um e a tabela de precedência |
-| CT-031 | RF-027 | A descrição do `SKILL.md` tem até 1.024 caracteres e o arquivo, menos de 500 linhas |
+| CT-031 | RF-027 | A descrição do `SKILL.md` tem até 1.024 caracteres, descrição e `when_to_use` somam até 1.536, o arquivo tem menos de 500 linhas e até 17.500 caracteres, e toda frase do `SKILL.md` de antes da 2.2.0 existe nele ou em alguma referência |
 
 ## 10. Evidências
 

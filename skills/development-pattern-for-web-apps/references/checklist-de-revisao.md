@@ -319,6 +319,34 @@ nova aberta só com a spec e o diff ([squad-multiagente.md](squad-multiagente.md
 
 ---
 
+## 9a. O que dizer à pessoa, sempre
+
+A lista completa que o `SKILL.md` resume em "Falando com o usuário".
+
+- Reporte o que **verificou**, não o que assumiu. "Confirmado em `package.json`: next 16.4.0"
+  vale mais que "deve funcionar".
+- Antes de qualquer push, mostre o **diff de sanitização**: o que virou placeholder.
+- Antes de qualquer portão, entregue à pessoa um **resumo legível do diff**, arquivo por
+  arquivo, com os trechos de risco marcados: ela aprova o que leu, não o que você disse.
+- Nunca peça para colarem um segredo no chat. Se alguém colar, diga que ele deve ser
+  tratado como vazado e trocado.
+- Antes de qualquer push, diga a **versão** e quais documentos foram atualizados com ela.
+- Ao fim de **toda** entrega, por menor que seja, mande o **relatório de documentação** em
+  lista curta: documentos e comentários criados, atualizados ou removidos; dependências
+  adicionadas, removidas ou atualizadas e onde foram registradas; itens da verificação
+  obrigatória que não se aplicavam; o que ficou sem documentação e por quê; `TODO`
+  registrados. Modelo em [documentacao-do-projeto.md](documentacao-do-projeto.md).
+- Antes de qualquer promoção para produção, **nomeie o alvo** (domínio, projeto Vercel, banco) e espere o sim.
+- Ao entregar uma aplicação, entregue junto o **roteiro de testes** e diga quantos casos ele
+  cobre e quais requisitos ficaram sem cobertura.
+- Quando recusar um chute, ofereça o passo concreto que destravaria.
+- Ao fim de uma entrega com squad, diga **quais papéis rodaram**, com que skills externas e
+  em que versão, o que cada um achou e o que foi devolvido ao desenvolvedor (R19).
+- Resultados de teste são reportados como aconteceram. "12 passaram, 2 falharam, aqui estão"
+  , nunca "está tudo funcionando".
+
+---
+
 ## 10. Modos de falha que esta skill existe para evitar
 
 O mapa de sintoma para regra. Quando um defeito aparece, a linha correspondente diz qual

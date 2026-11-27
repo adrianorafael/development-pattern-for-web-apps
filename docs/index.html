@@ -95,7 +95,7 @@
   <dl class="mt-14 grid grid-cols-2 gap-x-8 gap-y-8 border-t border-gray-950/5 pt-8 sm:grid-cols-4 dark:border-white/10">
     <div><dt class="text-3xl font-semibold tracking-tight text-gray-950 dark:text-white">21</dt><dd class="mt-1 text-sm/6 text-gray-600 dark:text-gray-400">regras inegociáveis</dd></div>
     <div><dt class="text-3xl font-semibold tracking-tight text-gray-950 dark:text-white">8</dt><dd class="mt-1 text-sm/6 text-gray-600 dark:text-gray-400">papéis no squad, 8 fases, 3 portões</dd></div>
-    <div><dt class="text-3xl font-semibold tracking-tight text-gray-950 dark:text-white">22</dt><dd class="mt-1 text-sm/6 text-gray-600 dark:text-gray-400">referências sob demanda</dd></div>
+    <div><dt class="text-3xl font-semibold tracking-tight text-gray-950 dark:text-white">23</dt><dd class="mt-1 text-sm/6 text-gray-600 dark:text-gray-400">referências sob demanda</dd></div>
     <div><dt class="text-3xl font-semibold tracking-tight text-gray-950 dark:text-white">29</dt><dd class="mt-1 text-sm/6 text-gray-600 dark:text-gray-400">templates + 4 scanners</dd></div>
   </dl>
 
@@ -1086,12 +1086,13 @@ atribuição de IA <span class="c">(R18)</span>
 <section id="estrutura" class="divisoria interno py-16 sm:py-20">
   <p class="rotulo">Conteúdo</p>
   <h2 class="titulo-secao">O que vem na caixa</h2>
-  <p class="texto-secao prosa">Um <code>SKILL.md</code>, 22 referências carregadas sob demanda, 29
+  <p class="texto-secao prosa">Um <code>SKILL.md</code>, 23 referências carregadas sob demanda, 29
     templates, oito papéis de agente e quatro scanners, e nenhuma cópia da documentação de terceiros.</p>
   <div class="painel-codigo mt-10">
     <div class="barra-arquivo"><span class="pontos"><span></span><span></span><span></span></span>skills/development-pattern-for-web-apps/</div>
-<pre class="bloco">├── <span class="k">SKILL.md</span>                          <span class="c"># 21 regras, 8 fases com donos, 3 portões, roteamento</span>
+<pre class="bloco">├── <span class="k">SKILL.md</span>                          <span class="c"># 21 regras em uma linha cada, 8 fases, roteamento</span>
 ├── references/
+│   ├── regras-na-integra.md          <span class="c"># R1 a R21: o texto completo de cada regra</span>
 │   ├── segredos-e-configuracao.md    <span class="c"># R1: .env, variáveis da Vercel, chaves do Supabase</span>
 │   ├── git-e-publicacao.md           <span class="c"># R2, R18: privado por padrão, commits, lockfile</span>
 │   ├── fluxo-spec-driven.md          <span class="c"># R3: fases, portões, anatomia da spec</span>

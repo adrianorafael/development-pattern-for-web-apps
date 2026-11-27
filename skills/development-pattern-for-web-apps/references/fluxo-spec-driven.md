@@ -20,6 +20,36 @@ squad por nível e o formato do pedido a cada um estão em
 
 ---
 
+## Rígido nas pontas, livre no meio
+
+O texto completo que o `SKILL.md` resume em "Como esta skill é usada".
+
+**Ela carrega no primeiro prompt sobre o app e permanece carregada até a entrega.**
+
+> "Faz um sistema de controle de chamados em Next.js pra eu publicar na Vercel."
+
+Essa frase inicia o pipeline inteiro. Não espere pedirem a especificação, a revisão de
+segurança, os testes ou o roteiro de QA. Todos são parte do trabalho desde a primeira
+mensagem.
+
+O formato é **rígido nas pontas, livre no meio**:
+
+| | O que acontece | Quem conduz |
+| --- | --- | --- |
+| **Início** | Seis perguntas de bootstrap → plugins e skills do ecossistema atualizados e varridos → squad dimensionado → documentação oficial lida **ao vivo** → `specs/<slug>.md` com requisitos, telas e casos de teste → ⛔ aprovação | **A skill**, pelo arquiteto, com o designer de UX e a segurança. Nenhuma linha de implementação existe ainda. |
+| **Meio** | Construir. Iterar, mudar de ideia, jogar trabalho fora. | **O desenvolvedor, com a pessoa.** É aqui que o vibecoding acontece, e a skill sai da frente: ela só segura as invariantes: SQL parametrizado, nenhum segredo em arquivo versionado, nenhuma API inventada. |
+| **Fim** | QA, segurança, revisor e designer verificam **em paralelo** o código que existe, cada um num contexto que não o escreveu; documentador e release fecham → ⛔ aprovação → push → ⛔ aprovação → produção | **A skill.** Item por item, contra o código real. |
+
+Duas consequências disso, fáceis de errar:
+
+- **Não policie cada tecla no meio.** Interromper cada edição para recitar uma regra destrói
+  exatamente o que torna o vibecoding útil. Segure as invariantes; deixe o resto correr.
+- **Não pule o fechamento porque o meio correu bem.** "Parece certo" é precisamente o estado
+  em que uma query concatenada, uma senha em texto plano ou uma credencial versionada
+  sobrevivem até a produção.
+
+---
+
 ## Precisa de spec?
 
 | Precisa | Pode pular |
@@ -41,18 +71,81 @@ dessas.
 
 ## Fase 0: Bootstrap
 
-As seis perguntas do `SKILL.md`, **em um único lote**:
+Dono: o **líder técnico**, a sessão principal (R19).
 
-1. Repositório: existe, ou crio novo (privado)?
-2. Projeto Vercel e banco: nome do projeto, projeto Supabase (pelo Marketplace da Vercel), domínio.
-3. Dados e usuários: login? dado pessoal (LGPD)? pagamento? upload? há API paga? escala?
-4. Identidade do app: nome, slug, versão inicial (`0.1.0`).
-5. Testes: quem executa o roteiro: você, o Claude Cowork, ou os dois?
-6. Acesso à Vercel: MCP da Vercel, ou CLI com token?
+Não comece a codar sem estas respostas. Pergunte **em um único lote**, nunca uma por vez.
+São seis.
 
-Depois: armar `.gitignore`, criar `.env.example` e `lib/env.ts` (R9), rodar `vercel link` e
-`vercel env pull .env.local`, rodar a primeira varredura, confirmar que o repositório é
-privado. Detalhes: [bootstrap-do-ambiente.md](bootstrap-do-ambiente.md).
+1. **Repositório**: "Existe repositório? URL, ou crio um novo?"
+   → Novo nasce **privado** (R2). Guarde a resposta: todo momento de "posso dar push?"
+   depois se refere a ela.
+2. **Projeto e banco**: nome do projeto na Vercel (existe ou crio?), domínio, projeto do
+   Supabase (existe ou crio pelo Marketplace da Vercel?), plano do Supabase, e se o preview
+   terá Supabase Branching ou um projeto separado.
+   → Nada disso entra em arquivo versionado (R1). O plano define o backup: o Free não tem
+   backup automático, e a R10 passa a exigir `supabase db dump` agendado. A resposta sobre
+   o preview define a estratégia da R10.
+3. **Dados e usuários**. Há login? Há dado pessoal (LGPD)? Há pagamento? Há upload de
+   arquivo? Há API paga (IA, e-mail, SMS, mapas)? Quantos usuários simultâneos, na ordem
+   de grandeza?
+   → Isso define o **nível de segurança** acima do piso (R7), o **tamanho do squad** (R19),
+   quais campos pessoais a spec justifica, o teto de gasto a configurar e se haverá revisão
+   humana no portão de release.
+4. **Identidade do app**: nome de exibição, slug do repositório, versão inicial
+   (`0.1.0` para projeto novo).
+5. **Testes**: "Quem executa o QA no preview: o papel de QA do squad, o Claude Cowork, você,
+   ou uma combinação?"
+   → O roteiro é gerado de qualquer forma (R11) e os testes de integração são escritos pelo
+   QA de qualquer forma (R19); a resposta define o nível de detalhe de navegação e as
+   credenciais de teste necessárias.
+6. **Acesso à Vercel**: "Posso me conectar à sua conta para
+   diagnosticar build quebrado? Há servidor MCP da Vercel, ou uso o CLI com token?"
+   → **Detecte primeiro, pergunte depois.** Sem isso, a R16 só funciona com o log que
+   você colar manualmente. O token vive em `.env.local`, nunca versionado e nunca colado
+   no chat (R1).
+
+Ainda na mesma fase, **antes do primeiro commit**:
+
+- Confirmar que o agente trabalha numa pasta isolada do projeto, nunca na pasta pessoal
+  inteira (R12, [agentes-e-ferramentas-de-ia.md](agentes-e-ferramentas-de-ia.md)).
+- **Instalar ou atualizar os quatro plugins do stack**, sempre do repositório original no
+  GitHub, seguindo o README de cada um:
+  [vercel/vercel-plugin](https://github.com/vercel/vercel-plugin),
+  [supabase-community/supabase-plugin](https://github.com/supabase-community/supabase-plugin),
+  [ChromeDevTools/chrome-devtools-mcp](https://github.com/ChromeDevTools/chrome-devtools-mcp)
+  e [pbakaus/impeccable](https://github.com/pbakaus/impeccable). Nunca de cópia, espelho ou
+  marketplace intermediário. Atenção à Vercel: no Claude Code, o
+  `npx plugins add vercel/vercel-plugin` do README dela instala do marketplace oficial da
+  Anthropic; para puxar do repositório original, use
+  `claude plugin marketplace add vercel/vercel-plugin` e `claude plugin install vercel-plugin@vercel`
+  (conferido em 2026-10-10, Claude Code 2.1.296).
+- **Instalar ou atualizar as skills do ecossistema**, do repositório original, cada uma
+  varrida pelo SkillSpector antes de entrar:
+  [NVIDIA/SkillSpector](https://github.com/NVIDIA/SkillSpector) (`skill-inspector` e o CLI
+  `skillspector`, primeiro, porque ele confere os outros),
+  [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill),
+  [supabase/agent-skills](https://github.com/supabase/agent-skills) e
+  [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills). Rodar
+  `npx skills check`, versionar `skills-lock.json`, não duplicar o que um plugin já embute
+  na mesma versão. Comandos, catálogo e precedência:
+  [skills-do-ecossistema.md](skills-do-ecossistema.md).
+- **Dimensionar o squad** pelo nível e oferecer a cópia dos papéis de
+  [`assets/agents/`](../assets/agents/) para `.claude/agents/` do projeto
+  ([squad-multiagente.md](squad-multiagente.md)).
+- Armar o `.gitignore` e criar o par `.env.local` / `.env.example`, com `lib/env.ts` validando (R9).
+- Rodar a primeira varredura: `scan-secrets.sh`.
+- Oferecer a instalação dos hooks `pre-commit` e `commit-msg` em `.git/hooks/` (R1, R18) e
+  instalar com o sim do usuário: é comando que muda a máquina dele. O mesmo vale para
+  plugins, skills e o `skillspector`: o agente propõe os comandos e espera o sim.
+- Ligar o Dependabot e os alertas de segurança do GitHub no repositório (R12).
+- Confirmar que o repositório remoto é privado.
+
+→ [segredos-e-configuracao.md](segredos-e-configuracao.md)
+
+---
+
+Depois: rodar `vercel link` e `vercel env pull .env.local`. Detalhes de ambiente:
+[bootstrap-do-ambiente.md](bootstrap-do-ambiente.md).
 
 "Há API paga?" não é curiosidade: toda API cobrada por uso (modelo de linguagem, envio de
 e-mail ou SMS, mapas) ganha teto e alerta de gasto no painel do provedor antes do primeiro

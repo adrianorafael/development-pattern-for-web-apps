@@ -13,6 +13,37 @@ schema `auth` mínimo no lugar do Supabase real.
 
 ---
 
+## Em resumo: a regra que mais importa
+
+O texto que o `SKILL.md` trazia como "R5, na prática", mantido aqui como a primeira coisa a ler.
+
+SQL injection é a falha desta lista que transforma um projeto pessoal em um incidente de
+dados de terceiros. A causa é única: dado do usuário virando parte do texto do comando,
+seja SQL, seja o filtro que o cliente do Supabase manda para a API.
+
+```ts
+// ❌ NUNCA. Nem "só nesse caso". Nem "o campo é numérico". Nem "é área logada".
+await supabase.from('chamados').select().or(`titulo.ilike.%${busca}%,status.eq.${status}`);
+await sql.unsafe(`SELECT * FROM chamados WHERE usuario_id = '${id}'`);
+
+// ✅ O dado viaja como argumento de método tipado, ou por parâmetro vinculado.
+await supabase.from('chamados').select('id, titulo, status')
+  .eq('status', status).ilike('titulo', `%${escaparLike(busca)}%`);
+const pedidos = await sql`SELECT * FROM pedidos WHERE cliente_id = ${id}`;
+```
+
+O que não pode ser parametrizado (tabela, coluna, `ASC`/`DESC`) sai de **allowlist**, com a
+exceção declarada por `scan-sql:allow`. E a camada que segura o que escapar é a RLS em toda
+tabela (R7); o SQL direto com `POSTGRES_URL` não passa por ela. Detalhes, `LIKE`, `IN`,
+transações, `.rpc()` e `security definer`:
+as seções abaixo.
+
+```bash
+bash <caminho-da-skill>/assets/scripts/scan-sql-injection.sh
+```
+
+---
+
 ## 1. O modelo mental correto
 
 Um comando SQL tem duas partes que **nunca** devem se misturar:

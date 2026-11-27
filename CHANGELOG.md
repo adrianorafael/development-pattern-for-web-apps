@@ -50,6 +50,7 @@ novas e os papéis são acréscimos.
   plugin são varridos com o SkillSpector antes de instalar e a cada atualização, com o commit
   em `skills-lock.json`, e ficam abaixo das regras da skill. Referência nova
   `skills-do-ecossistema.md`.
+- **Referência `regras-na-integra.md`**, com o texto completo das vinte e uma regras.
 - **Três templates**: `plano-do-squad.template.md` (`docs/squad.md`),
   `manutencao.template.md` (`docs/manutencao.md`, para quem vai evoluir o sistema) e
   `relatorio-de-seguranca.template.md` (o relatório de segurança de cada release).
@@ -68,9 +69,18 @@ novas e os papéis são acréscimos.
   paralelo, e o defeito volta ao desenvolvedor.
 - **Fase 0** instala ou atualiza as skills do ecossistema, dimensiona o squad e pergunta
   quem executa o QA no preview incluindo o papel de QA.
-- **`SKILL.md` mais enxuto**: a descrição cabe nos 1.024 caracteres do formato Agent Skills
-  (tinha 2.803), e a tabela de modos de falha mudou para
-  `checklist-de-revisao.md` §10, com onze linhas novas.
+- **`SKILL.md` dentro do orçamento do formato Agent Skills**: descrição com 1.020 caracteres
+  (tinha 2.803; o limite é 1.024), e corpo de 31 mil para cerca de 17 mil caracteres, perto
+  dos 5.000 tokens recomendados. Nada foi apagado, só mudou de lugar: cada regra ficou numa
+  linha e o texto integral foi para a referência nova `regras-na-integra.md`; o detalhe da
+  Fase 0 e o texto completo de "Como esta skill é usada" foram para `fluxo-spec-driven.md`;
+  os cinco movimentos antialucinação para `protocolo-de-verificacao.md` §0; o exemplo da R5
+  para a abertura de `sql-e-acesso-a-dados.md`; a lista completa de "Falando com o usuário"
+  para `checklist-de-revisao.md` §9a; a tabela de modos de falha para o mesmo checklist §10,
+  com onze linhas novas.
+- **`when_to_use`** no `SKILL.md`, campo do Claude Code que devolve os gatilhos que não
+  couberam na descrição (Cowork, prompt injection, TSDoc, CHANGELOG, travessão, vibecoding e
+  outros), dentro do limite de 1.536 caracteres somados.
 - Matriz de documentação, `AGENTS.template.md`, fluxo guiado por spec, roteiro de testes e
   referência do agente apontam para os papéis e para os documentos novos.
 

@@ -10,6 +10,40 @@ um desses erros parece código correto até o momento em que não é.
 
 ---
 
+## 0. Antialucinação: os cinco movimentos
+
+**1. Verifique, não lembre.** Antes de criar `middleware.ts`, confirme a versão do Next:
+no 16 a convenção virou `proxy.ts`. Antes de escrever uma classe do Tailwind, confirme que
+ela existe na versão instalada. Tailwind v3 e v4 diferem.
+
+```bash
+node -v && npm ls next react tailwindcss           # versões realmente instaladas
+grep -E '"(next|tailwindcss|zod)"' package.json    # o que o projeto declara
+ls node_modules/next/dist/                          # a API que existe neste projeto
+npm view next version                               # a mais recente, para comparar
+```
+
+**2. Diga "não sei" em voz alta.** Se a documentação está inacessível e o pacote não está
+instalado, a saída honesta é: *"não consigo verificar `X`, instale o pacote ou me passe a
+página da doc, e eu verifico."* Uma prop inventada que falha em silêncio é pior que uma
+pergunta.
+
+**3. Cite o que leu.** Cada spec carrega um registro de evidências: URL ou caminho de
+arquivo, e a linha que ele justifica. Afirmação sem fonte no registro não entra na spec.
+
+**4. Confira o pacote antes de instalá-lo.** A IA sugere nomes de pacote com a mesma
+confiança com que sugere props, e há quem registre os nomes que ela costuma inventar. Antes
+de todo `npm install`: o nome bate com a documentação oficial? `npm view <pacote> repository
+maintainers time` mostra repositório, mantenedores e histórico plausíveis?
+→ §2, "Antes de instalar um pacote"
+
+**5. Prefira a menor API confirmada.** Entre duas formas plausíveis, use a que o código
+instalado prova, mesmo que a outra pareça mais elegante.
+
+---
+
+---
+
 ## 1. A hierarquia de fontes
 
 Do mais confiável para o menos. **Sempre desça o mínimo possível.**

@@ -28,7 +28,7 @@ essas quatro coisas **estruturalmente difíceis**, e não apenas desaconselhadas
 
 ## Visão geral
 
-A skill é um `SKILL.md`, **22 documentos de referência**, **29 templates** prontos para
+A skill é um `SKILL.md`, **23 documentos de referência**, **29 templates** prontos para
 copiar, **8 papéis de agente** para o squad e **4 scanners** executáveis. Carrega em qualquer agente compatível com o formato
 aberto [Agent Skills](https://agentskills.io), como Claude Code, Cursor, GitHub Copilot,
 OpenCode e Gemini CLI, e entra em ação no momento em que o agente começa a trabalhar em um
@@ -1005,8 +1005,9 @@ a sessão.
 
 ```
 skills/development-pattern-for-web-apps/
-├── SKILL.md                          # 21 regras, 8 fases com donos, 3 portões, roteamento
+├── SKILL.md                          # 21 regras em uma linha cada, 8 fases com donos, roteamento
 ├── references/
+│   ├── regras-na-integra.md          # R1 a R21: o texto completo de cada regra
 │   ├── segredos-e-configuracao.md    # R1: .env, variáveis da Vercel, chaves do Supabase, rotação
 │   ├── git-e-publicacao.md           # R2, R18: privado por padrão, commits, lockfile
 │   ├── fluxo-spec-driven.md          # R3: fases, portões, anatomia da spec

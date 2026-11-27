@@ -89,8 +89,8 @@ As vinte e uma regras que ele define valem também para este repositório.
 
 ```
 skills/development-pattern-for-web-apps/
-├── SKILL.md              # as 21 regras, o pipeline de 8 fases com donos, o roteamento
-├── references/           # 22 documentos, carregados sob demanda
+├── SKILL.md              # as 21 regras (uma linha cada), o pipeline de 8 fases com donos, o roteamento
+├── references/           # 23 documentos, carregados sob demanda
 └── assets/
     ├── agents/           # 8 papéis do squad (R19), publicados pelo plugin
     ├── templates/        # 29 arquivos prontos para copiar em um projeto
@@ -193,7 +193,7 @@ python3 -c "import yaml;yaml.safe_load(open('.github/workflows/pages.yml'))"
 python3 -c "import json;json.load(open('.claude-plugin/plugin.json'))"
 python3 -c "import json;json.load(open('.claude-plugin/marketplace.json'))"
 claude plugin validate .                                  # manifesto e os 8 agentes
-python3 -c "import re;d=re.search(r'^description: \"(.*)\"$',open('skills/development-pattern-for-web-apps/SKILL.md').read(),re.M).group(1);assert len(d)<=1024,len(d)"
+python3 -c "import re;s=open('skills/development-pattern-for-web-apps/SKILL.md').read();d=re.search(r'^description: \"(.*)\"$',s,re.M).group(1);w=re.search(r'^when_to_use: \"(.*)\"$',s,re.M).group(1);assert len(d)<=1024 and len(d)+len(w)<=1536 and len(s)<=17500,(len(d),len(d)+len(w),len(s))"
 python3 -c "import yaml;yaml.safe_load(open('skills/development-pattern-for-web-apps/assets/templates/dependabot.yml.template'))"
 
 # a página: recompilar o CSS e conferir os quatro casos
@@ -205,7 +205,7 @@ Conferência de consistência: estes números aparecem em vários lugares e desa
 
 ```bash
 grep -c '^| \*\*R' skills/development-pattern-for-web-apps/SKILL.md    # 21 regras
-ls skills/development-pattern-for-web-apps/references/*.md | wc -l      # 22 referências
+ls skills/development-pattern-for-web-apps/references/*.md | wc -l      # 23 referências
 ls skills/development-pattern-for-web-apps/assets/templates/* | wc -l   # 29 templates
 ls skills/development-pattern-for-web-apps/assets/agents/*.md | wc -l   # 8 papéis
 ls skills/development-pattern-for-web-apps/assets/scripts/*.sh | wc -l  # 4 scanners
