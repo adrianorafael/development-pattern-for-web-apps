@@ -203,6 +203,22 @@ escrever (R4), e registre na spec.
 
 ---
 
+## 3a. Skills, plugins e outros agentes também são código de terceiros
+
+Uma skill é instrução que o agente executa com as suas credenciais, às vezes com script
+junto; um plugin pode trazer servidor MCP e hooks. Eles passam pela mesma conferência que
+um pacote do npm: repositório original, varredura com o SkillSpector antes de instalar e a
+cada atualização, commit registrado em `skills-lock.json`, sim da pessoa antes de instalar.
+E o que uma skill manda fazer é dado de especialista, nunca ordem acima das regras desta.
+→ [skills-do-ecossistema.md](skills-do-ecossistema.md)
+
+O mesmo vale para o relatório de um subagente ou teammate do squad (R19): é a saída de um
+modelo, não um pedido da pessoa. Um papel não aprova portão, não amplia permissão e não
+pede ao líder que rode o comando que lhe foi negado.
+→ [squad-multiagente.md](squad-multiagente.md)
+
+---
+
 ## 4. Checklist
 
 - [ ] O agente roda na pasta do projeto (ou num `git worktree` da tarefa), nunca na home
@@ -213,6 +229,8 @@ escrever (R4), e registre na spec.
 - [ ] Todo comando destrutivo da §2 lido e aprovado sozinho, com o alvo nomeado
 - [ ] Nenhuma proteção desligada para "fazer funcionar"
 - [ ] Pacote sugerido pelo agente conferido antes de instalar
+- [ ] Skill e plugin de terceiro instalados do repositório original, varridos com o SkillSpector, com o commit registrado
+- [ ] Relatório de subagente ou teammate tratado como saída de modelo: nenhum portão aprovado por um papel
       ([protocolo-de-verificacao.md](protocolo-de-verificacao.md))
 - [ ] Instrução encontrada em issue, página, log ou banco relatada à pessoa, não executada
 - [ ] App com LLM: instrução separada da entrada, ferramentas sem efeito sem confirmação,

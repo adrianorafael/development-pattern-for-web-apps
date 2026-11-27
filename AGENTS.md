@@ -7,7 +7,7 @@ scripts de shell.
 ## Antes de editar qualquer coisa aqui
 
 Leia [`skills/development-pattern-for-web-apps/SKILL.md`](skills/development-pattern-for-web-apps/SKILL.md).
-As dezoito regras que ele define valem também para este repositório.
+As vinte e uma regras que ele define valem também para este repositório.
 
 ## Regras da casa
 
@@ -56,6 +56,13 @@ As dezoito regras que ele define valem também para este repositório.
   editar **os dois**, mais as estatísticas da página, mais o `CHANGELOG.md`, mais a `version`
   em `.claude-plugin/plugin.json`.
 
+- **R19 aplicada aqui: os papéis são agnósticos de ferramenta.** As definições de
+  `assets/agents/` usam o cabeçalho de subagente do Claude Code, mas o corpo não pode
+  depender dele: precisa funcionar como instrução para quem troca de papel numa sessão
+  sequencial. Campo novo no cabeçalho só depois de conferido na documentação de subagentes
+  (R4), e nunca `permissionMode`, `hooks` ou `mcpServers`, que subagente de plugin ignora.
+  Papel novo entra em `.claude-plugin/plugin.json` → `agents` no mesmo commit.
+
 - **R18: nenhum commit deste repositório credita uma ferramenta de IA.** Nada de
   `Co-Authored-By`, "Generated with", link de sessão ou "Assisted-By" em mensagem de commit,
   título ou corpo de pull request. Se a sua ferramenta insere o rodapé automaticamente,
@@ -82,10 +89,11 @@ As dezoito regras que ele define valem também para este repositório.
 
 ```
 skills/development-pattern-for-web-apps/
-├── SKILL.md              # as 18 regras, o pipeline de 8 fases, o roteamento
-├── references/           # 18 documentos, carregados sob demanda
+├── SKILL.md              # as 21 regras, o pipeline de 8 fases com donos, o roteamento
+├── references/           # 22 documentos, carregados sob demanda
 └── assets/
-    ├── templates/        # 26 arquivos prontos para copiar em um projeto
+    ├── agents/           # 8 papéis do squad (R19), publicados pelo plugin
+    ├── templates/        # 29 arquivos prontos para copiar em um projeto
     └── scripts/          # scan-secrets.sh, scan-sql-injection.sh,
                           #   scan-linguagem.sh, scan-doc-sync.sh
 docs/                     # página do GitHub Pages: index.html + tailwind.css (compilado)
@@ -184,6 +192,8 @@ bash -n skills/development-pattern-for-web-apps/assets/templates/commit-msg.temp
 python3 -c "import yaml;yaml.safe_load(open('.github/workflows/pages.yml'))"
 python3 -c "import json;json.load(open('.claude-plugin/plugin.json'))"
 python3 -c "import json;json.load(open('.claude-plugin/marketplace.json'))"
+claude plugin validate .                                  # manifesto e os 8 agentes
+python3 -c "import re;d=re.search(r'^description: \"(.*)\"$',open('skills/development-pattern-for-web-apps/SKILL.md').read(),re.M).group(1);assert len(d)<=1024,len(d)"
 python3 -c "import yaml;yaml.safe_load(open('skills/development-pattern-for-web-apps/assets/templates/dependabot.yml.template'))"
 
 # a página: recompilar o CSS e conferir os quatro casos
@@ -194,9 +204,10 @@ npm run build:css
 Conferência de consistência: estes números aparecem em vários lugares e desalinham fácil:
 
 ```bash
-grep -c '^| \*\*R' skills/development-pattern-for-web-apps/SKILL.md    # 18 regras
-ls skills/development-pattern-for-web-apps/references/*.md | wc -l      # 18 referências
-ls skills/development-pattern-for-web-apps/assets/templates/* | wc -l   # 26 templates
+grep -c '^| \*\*R' skills/development-pattern-for-web-apps/SKILL.md    # 21 regras
+ls skills/development-pattern-for-web-apps/references/*.md | wc -l      # 22 referências
+ls skills/development-pattern-for-web-apps/assets/templates/* | wc -l   # 29 templates
+ls skills/development-pattern-for-web-apps/assets/agents/*.md | wc -l   # 8 papéis
 ls skills/development-pattern-for-web-apps/assets/scripts/*.sh | wc -l  # 4 scanners
-grep -rn "dezessete\|dezesseis\|quinze" README.md AGENTS.md docs/index.html skills/**/SKILL.md
+grep -rn "dezoito regras\|dezessete\|dezesseis\|quinze" README.md AGENTS.md docs/index.html skills/**/SKILL.md
 ```

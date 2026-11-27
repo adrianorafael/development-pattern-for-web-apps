@@ -14,6 +14,71 @@ a fonte da verdade, do mesmo jeito que o `package.json` é para um app.
 
 ## [Não publicado]
 
+## [2.2.0] - 2026-11-27
+
+A skill passa a trabalhar em **squad multiagente**: oito papéis especialistas, conduzidos
+pela sessão principal, em que quem escreve nunca aprova. Versão MINOR: as regras R1 a R18
+mantêm número e conteúdo, nenhuma referência ou template foi removido; as três regras
+novas e os papéis são acréscimos.
+
+### Adicionado
+
+- **R19: squad de especialistas, e quem escreve não aprova.** Arquiteto, desenvolvedor,
+  designer de UX, QA, segurança, revisor de código, documentador e release, cada um com
+  fronteira, o que pode tocar, o que devolve e o que é proibido. O desenvolvedor escreve o
+  teste isolado; o QA, que não escreveu o código, escreve e roda o de integração; a
+  segurança tenta derrubar os dois. O squad cresce com o nível N1 a N4, mas em todo nível o
+  contexto que verifica não é o que escreveu. Funciona com subagentes do Claude Code, com
+  agent teams (experimental, ligado pela pessoa) e, em qualquer outro agente, com sessões
+  sequenciais. Referência nova `squad-multiagente.md`.
+- **Oito definições de papel** em `assets/agents/`, publicadas pelo plugin pela chave
+  `agents` do `plugin.json` e copiáveis para `.claude/agents/` do app.
+- **R20: código limpo, em camadas, com padrão de projeto só onde resolve um problema.**
+  Repositório, fábrica, comando, estratégia por mapa, adaptador, componente composto e
+  variantes, cada um ligado ao lugar do stack onde aparece; desempenho no código; como o
+  desenvolvedor escreve o teste unitário. Referência nova `codigo-limpo-e-padroes.md`.
+- **R21: interface usável, acessível e rápida.** As dez heurísticas de Nielsen como
+  perguntas de revisão, os princípios da Gestalt traduzidos em Tailwind, os critérios da
+  WCAG 2.2 AA que a lista anterior não cobria (alvo de toque, foco não encoberto,
+  autenticação acessível, contraste de não texto) e o orçamento dos Core Web Vitals.
+  Referência nova `interface-usavel-e-acessivel.md`.
+- **Skills do ecossistema**, instaladas do repositório original e mantidas atualizadas:
+  [NVIDIA/SkillSpector](https://github.com/NVIDIA/SkillSpector),
+  [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill),
+  [supabase/agent-skills](https://github.com/supabase/agent-skills) e
+  [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills). Toda skill e todo
+  plugin são varridos com o SkillSpector antes de instalar e a cada atualização, com o commit
+  em `skills-lock.json`, e ficam abaixo das regras da skill. Referência nova
+  `skills-do-ecossistema.md`.
+- **Três templates**: `plano-do-squad.template.md` (`docs/squad.md`),
+  `manutencao.template.md` (`docs/manutencao.md`, para quem vai evoluir o sistema) e
+  `relatorio-de-seguranca.template.md` (o relatório de segurança de cada release).
+- Casos `CT-UI-013` a `CT-UI-019` no modelo do roteiro: alvo de toque, foco não encoberto,
+  login com gerenciador de senha, contraste de não texto, cor como único sinal, Core Web
+  Vitals no celular e a checagem de heurísticas e Gestalt.
+- Script `test:integration` separado de `test` no `package.json` de referência: unitário é
+  do desenvolvedor e não precisa de banco; integração é do QA. O teste de sincronia do
+  `.env.example` muda de `tests/env.test.ts` para `tests/unit/env.test.ts`, para continuar
+  rodando com `npm test`.
+
+### Alterado
+
+- **R12** passa a cobrir skill e plugin de terceiro, não só pacote do npm.
+- **Pipeline** com um dono por fase; a Fase 4 roda QA, segurança, revisor e designer em
+  paralelo, e o defeito volta ao desenvolvedor.
+- **Fase 0** instala ou atualiza as skills do ecossistema, dimensiona o squad e pergunta
+  quem executa o QA no preview incluindo o papel de QA.
+- **`SKILL.md` mais enxuto**: a descrição cabe nos 1.024 caracteres do formato Agent Skills
+  (tinha 2.803), e a tabela de modos de falha mudou para
+  `checklist-de-revisao.md` §10, com onze linhas novas.
+- Matriz de documentação, `AGENTS.template.md`, fluxo guiado por spec, roteiro de testes e
+  referência do agente apontam para os papéis e para os documentos novos.
+
+### Corrigido
+
+- Uma linha da tabela de roteamento do `SKILL.md` estava quebrada: "Fazer commit…" ficou sem
+  destino, e "Preparar a pasta de trabalho do agente…" apontava para dois arquivos.
+
 ## [2.1.0] - 2026-10-10
 
 ### Adicionado

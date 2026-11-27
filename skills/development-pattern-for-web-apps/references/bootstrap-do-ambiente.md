@@ -178,7 +178,7 @@ cai na condição padrão e o `prebuild` falha pelo motivo errado.
 `lib/env.ts` exporta `CHAVES_DO_AMBIENTE`. Um teste compara com o `.env.example`:
 
 ```ts
-// tests/env.test.ts (Vitest)
+// tests/unit/env.test.ts (Vitest)
 import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
 vi.mock('server-only', () => ({}));

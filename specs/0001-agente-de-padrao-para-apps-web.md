@@ -8,8 +8,8 @@
 | --- | --- |
 | **Spec** | `0001-agente-de-padrao-para-apps-web` |
 | **Status** | 🔵 implementada |
-| **Data** | 2026-09-05 · revisada em 2026-10-10 |
-| **Versão alvo** | 2.1.0 (plugins do stack no bootstrap; a 2.0.0 reduziu o escopo a Next.js com Supabase na Vercel e redefiniu R9 e R10) |
+| **Data** | 2026-09-05 · revisada em 2026-11-27 |
+| **Versão alvo** | 2.2.0 (squad multiagente, código limpo, interface usável e skills do ecossistema: R19 a R21; a 2.1.0 trouxe os plugins do stack no bootstrap; a 2.0.0 reduziu o escopo a Next.js com Supabase na Vercel) |
 | **Natureza** | conteúdo (Markdown, templates, shell), não é uma aplicação |
 
 ---
@@ -25,7 +25,11 @@ mesmas exigências de segurança, ambiente, migração, deploy e teste.
 - Outros stacks e linguagens de servidor (Laravel, WordPress, Python, mobile).
 - Outras hospedagens além da Vercel. A trilha de hospedagem compartilhada da versão 1.0.0
   foi removida na 2.0.0 (ver `CHANGELOG.md`).
-- Executar os testes: a skill **gera** o roteiro; quem executa é o Claude Cowork ou o autor.
+- Substituir o Claude Cowork ou a pessoa na execução do roteiro: desde a 2.2.0 o papel de QA
+  do squad escreve e roda os testes de integração e pode executar o roteiro no preview, mas o
+  roteiro continua sendo um procedimento que o Cowork ou o autor executam sem o agente.
+- Vendorizar as skills do ecossistema (Vercel, Supabase, Cloudflare, NVIDIA): elas são
+  referenciadas pelo repositório original e instaladas na versão do dia, nunca copiadas aqui.
 - Substituir revisão humana. A skill reduz a chance de erro; não elimina a leitura do diff.
 - **Carregar conhecimento de domínio pronto.** A R17 manda pesquisar o setor do projeto; ela
   não traz dossiês de banco, ITSM ou saúde. Um dossiê congelado envelhece parecendo
@@ -58,6 +62,11 @@ mesmas exigências de segurança, ambiente, migração, deploy e teste.
 | RF-020 | Cobre os 42 itens da lista de segurança para vibecoding sem regra nova: cada item tem um lugar nomeado (regra, referência, seção, template, piso `P1` a `P14` ou caso de teste), entre eles RLS em toda tabela, Storage privado, Supabase Auth, conferência de pacote antes de instalar, lockfile e `npm ci`, Dependabot, ambiente isolado do agente, prompt injection, OWASP Top 10 a partir de N2, revisor humano a partir de N3, LGPD (campo, finalidade, retenção, exclusão e exportação), teto de gasto, backup com restauração ensaiada e varredura de estranho rota por rota. |
 | RF-021 | Trata documentação como parte da entrega (R13): sempre que o agente produz ou altera código, ele documenta para quem nunca viu o projeto, explicando o porquê, na profundidade do porte; comenta decisão não óbvia, regra de negócio, contorno de bug e trecho de segurança; escreve TSDoc nas exportações públicas; registra dependência com motivo; mantém `.env.example`, README e, quando aplicáveis, `docs/arquitetura.md`, `docs/decisoes/`, `docs/seguranca.md`, `docs/banco-de-dados.md` e `docs/api.md`; roda a verificação obrigatória com busca global pelo nome do que mudou; e encerra com o relatório de documentação. |
 | RF-022 | No bootstrap de um projeto novo, instala ou atualiza os plugins do Claude Code `vercel/vercel-plugin`, `supabase-community/supabase-plugin`, `ChromeDevTools/chrome-devtools-mcp` e `pbakaus/impeccable`, sempre a partir do repositório original no GitHub, nunca de cópia, espelho ou marketplace intermediário. |
+| RF-023 | Divide o trabalho num squad de oito papéis (arquiteto, desenvolvedor, designer de UX, QA, segurança, revisor de código, documentador, release) conduzido pela sessão principal, com definições prontas em `assets/agents/` publicadas pelo plugin; o squad cresce com o nível N1 a N4, mas em todo nível o contexto que verifica não é o que escreveu; o desenvolvedor escreve o teste unitário e o QA o de integração; os três portões continuam humanos; funciona com subagentes, com agent teams (experimental) e, em agente sem subagentes, com sessões sequenciais. |
+| RF-024 | Exige código limpo em camadas com a dependência apontando para dentro, padrões de projeto só onde resolvem um problema do código, TypeScript estrito, desempenho no código (sem busca em cascata, `'use client'` só nas folhas) e teste unitário do desenvolvedor no mesmo commit. |
+| RF-025 | Exige interface que passe pelas dez heurísticas de usabilidade, pelos princípios da Gestalt, pela WCAG 2.2 nível AA e pelo orçamento dos Core Web Vitals, com o designer de UX revisando e o QA provando no preview. |
+| RF-026 | Faz o agente instalar e manter atualizadas as skills de `NVIDIA/SkillSpector`, `cloudflare/security-audit-skill`, `supabase/agent-skills` e `vercel-labs/agent-skills`, sempre do repositório original, varridas com o SkillSpector antes de instalar e a cada atualização, com o commit em `skills-lock.json`, sem duplicar o que um plugin já embute, e sempre abaixo das regras R1 a R21. |
+| RF-027 | Mantém o `SKILL.md` dentro do formato Agent Skills: descrição com até 1.024 caracteres e corpo abaixo de 500 linhas, com a profundidade nas referências. |
 
 ## 4. Requisitos não funcionais
 
@@ -73,9 +82,10 @@ mesmas exigências de segurança, ambiente, migração, deploy e teste.
 ## 5. Modelo de conteúdo
 
 ```
-SKILL.md            18 regras · 8 fases (0 a 7) · 3 portões · 6 perguntas de bootstrap
-references/         18 documentos, um por área de risco
-assets/templates/   26 arquivos copiáveis
+SKILL.md            21 regras · 8 fases (0 a 7) · 3 portões · 6 perguntas de bootstrap
+references/         22 documentos, um por área de risco
+assets/templates/   29 arquivos copiáveis
+assets/agents/      8 papéis do squad
 assets/scripts/     4 scanners executáveis
 docs/               página do projeto (Tailwind compilado, claro/escuro)
 ```
@@ -120,7 +130,7 @@ RF-003
   QUANDO scan-secrets.sh roda
   ENTÃO ele reporta achado de severidade ALTA
 
-  DADO os 26 templates deste repositório
+  DADO os 29 templates deste repositório
   QUANDO scan-secrets.sh roda sobre eles
   ENTÃO ele sai limpo: todos os placeholders são reconhecidos como tais
 
@@ -182,12 +192,12 @@ RF-018
 | CT-001 | RF-002 | Fixture ruim (TS) → achados ALTA, código de saída 1 |
 | CT-002 | RF-002 | Fixture bom (TS) → limpo |
 | CT-003 | RF-003 | Fixture com credencial → achado ALTA |
-| CT-004 | RF-003 | Os 26 templates → limpo |
+| CT-004 | RF-003 | Os 29 templates e os 8 papéis → limpo |
 | CT-005 | RF-008 | `env.ts.template` e `seed.ts.template`, copiados para um projeto Next 16 de teste, passam em `npx tsc --noEmit` |
 | CT-006 | RF-009 | Num Supabase local, `npx supabase db reset` aplica `migration.sql.template` e `politicas-rls.sql.template` sem erro; `npx supabase migration list` mostra cada uma uma vez |
 | CT-007 | RF-010 | `next.config.ts.template` passa em `npx tsc --noEmit` e só usa chaves que existem em `NextConfig` do `next@16.4.0` |
 | CT-008 | não se aplica | `pages.yml` é YAML válido |
-| CT-009 | não se aplica | Contagens (18 regras, 18 referências, 26 templates, 4 scanners, 6 perguntas de bootstrap) batem entre SKILL, README e página |
+| CT-009 | não se aplica | Contagens (21 regras, 22 referências, 29 templates, 8 papéis, 4 scanners, 6 perguntas de bootstrap) batem entre SKILL, README e página |
 | CT-013 | RF-016 | `scan-linguagem.sh` acusa travessão e muleta em fixture ruim, e passa limpo no bom |
 | CT-014 | RF-016 | Repositório inteiro sem travessão fora das citações em crases |
 | CT-015 | RF-016 | Página justificada com hifenização em 1440 px, à esquerda em 375 px |
@@ -205,6 +215,11 @@ RF-018
 | CT-024 | RF-021 | Os templates `.ts` da skill passam em `tsc --strict --noEmit` e toda exportação deles tem TSDoc |
 | CT-025 | RF-021 | `documentacao-do-projeto.md` cobre as doze práticas (princípios, README, variáveis, comentários, TSDoc, dependências, API, banco, arquitetura e decisões, segurança, CHANGELOG e commits, verificação obrigatória, relatório de entrega), cada uma numa seção nomeada |
 | CT-026 | RF-022 | A Fase 0 do `SKILL.md` lista os quatro repositórios com link para o GitHub original, e `claude plugin marketplace list` num projeto iniciado pela skill mostra `vercel` com fonte `vercel/vercel-plugin`, não `claude-plugins-official` |
+| CT-027 | RF-023 | `claude plugin validate .` passa; `plugin.json` lista os oito arquivos de `assets/agents/`; nenhum papel usa a lista `tools` (para não perder skills, MCP e busca); designer de UX, segurança e revisor de código têm `disallowedTools: Write, Edit`; o texto do QA limita a escrita a `tests/integration/`, `e2e/` e `qa/` |
+| CT-028 | RF-023 | A tabela de nível do `squad-multiagente.md` exige, em N1, um verificador independente; nenhum papel aprova portão |
+| CT-029 | RF-024, RF-025 | O roteamento do `SKILL.md` aponta para `codigo-limpo-e-padroes.md` e `interface-usavel-e-acessivel.md`, e os limites citados (LCP 2,5 s, INP 200 ms, CLS 0,1, alvo de 24 px, contraste 4,5:1 e 3:1) batem com web.dev e com a WCAG 2.2 |
+| CT-030 | RF-026 | A Fase 0 do `SKILL.md` lista os quatro repositórios de skills com link para o GitHub original; `skills-do-ecossistema.md` traz o commit conferido de cada um e a tabela de precedência |
+| CT-031 | RF-027 | A descrição do `SKILL.md` tem até 1.024 caracteres e o arquivo, menos de 500 linhas |
 
 ## 10. Evidências
 
@@ -230,6 +245,12 @@ RF-018
 | Variáveis criadas pela integração da Vercel: `POSTGRES_URL`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` e outras | vercel.com/marketplace/supabase | ✅ 2026-10-10 |
 | Branching: um branch de preview por PR, apagado no merge ou no fechamento, aplica migrações e seed, sem dados de produção por padrão | supabase.com/docs/guides/deployment/branching | ✅ 2026-10-10 |
 | Backup: Free sem backup automático (exportar com `db dump`); Pro 7 dias; Team 14; PITR add-on com compute Small ou maior; projeto indisponível durante a restauração | supabase.com/docs/guides/platform/backups | ✅ 2026-10-10 |
+| Subagentes: `.claude/agents/`, campos `name`, `description`, `tools`, `model`, `color`, `isolation: worktree`; plugin entrega agentes pela chave `agents` (lista de arquivos) e ignora `permissionMode`, `hooks` e `mcpServers` neles | code.claude.com/docs/en/sub-agents.md · plugins-reference.md; Claude Code 2.1.332 | ✅ 2026-11-27 |
+| Agent teams experimentais, ligados por `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`; teammate reusa definição de subagente sem o campo `skills`; um time por sessão, sem times aninhados | code.claude.com/docs/en/agent-teams.md | ✅ 2026-11-27 |
+| Descrição de skill até 1.024 caracteres; `SKILL.md` abaixo de 500 linhas e de 5.000 tokens recomendados | agentskills.io/specification | ✅ 2026-11-27 |
+| Core Web Vitals bons: LCP até 2,5 s, INP até 200 ms, CLS até 0,1, no percentil 75 | web.dev/articles/vitals | ✅ 2026-11-27 |
+| WCAG 2.2 Recomendação de 2024-12-12; 2.5.8, 2.4.11 e 3.3.8 são AA; alvo de 24 por 24 px CSS | w3.org/TR/WCAG22 | ✅ 2026-11-27 |
+| Commits conferidos: SkillSpector `02894ec` (CLI 2.13.7), security-audit-skill `c1c8a8c`, supabase/agent-skills `c9be0e9`, vercel-labs/agent-skills `5a37a63`; o supabase-plugin embute as duas skills do Supabase nas mesmas versões | `git log -1` em clone de cada repositório | ✅ 2026-11-27 |
 | CLI: `migration new/list`, `db push --dry-run`, `db reset --linked/--local`, `db dump` (só schema sem flag; `--data-only`, `--role-only`), `branches` | `supabase <comando> --help` e `db dump --dry-run`, CLI 2.120.0 | ✅ 2026-10-10 |
 | `dependabot.yml`: `version: 2`, `package-ecosystem` `npm` e `github-actions`, `schedule.interval` `weekly`, `open-pull-requests-limit` padrão 5, `commit-message.prefix` | docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference | ✅ 2026-10-10 |
 | Push protection de repositório exige GitHub Secret Protection; o contorno gera alerta | docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection | ✅ 2026-10-10 |

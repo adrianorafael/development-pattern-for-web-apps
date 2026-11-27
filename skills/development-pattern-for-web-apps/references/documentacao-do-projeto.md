@@ -81,6 +81,9 @@ dispensa o que outra regra exige: spec (R3) e roteiro de QA (R11) existem em tod
 | `docs/seguranca.md` | Autenticação e autorização, proteções ativas, **ações manuais fora do código**, como reportar falha | Quem configura um ambiente novo, e quem encontrou uma falha |
 | `docs/banco-de-dados.md` | Tabelas, relacionamentos, quem lê e quem altera cada dado, buckets, lista de migrações | Quem escreve a próxima migração ou política |
 | `docs/api.md` | Route Handlers, webhooks e Server Actions que mudam estado: método, rota, autenticação, entrada, respostas | Quem integra, e quem testa com outra conta (R11) |
+| `docs/manutencao.md` | Onde mexer para cada tipo de mudança, rotina (dependências, skills, backup, segredos), como diagnosticar, dívida técnica registrada | Quem vai evoluir o sistema e não estava lá quando ele foi feito |
+| `docs/squad.md` | Os papéis ativos do squad, os ajustes deste projeto e as skills do ecossistema em uso, com commit e veredito | A próxima sessão do agente, que precisa saber quem faz o quê (R19) |
+| `skills-lock.json` | O commit de cada skill do ecossistema instalada no projeto | O CLI `skills`, que restaura e confere as skills (R12) |
 | Página do projeto (se houver) | A vitrine pública | Visitante que nunca viu o projeto |
 
 A tabela `supabase_migrations.schema_migrations` no banco não é documento, mas cumpre o mesmo papel: ela diz
@@ -90,9 +93,17 @@ Os cinco documentos de `docs/` têm modelo em `assets/templates/`:
 [`arquitetura.template.md`](../assets/templates/arquitetura.template.md),
 [`decisao.template.md`](../assets/templates/decisao.template.md),
 [`seguranca.template.md`](../assets/templates/seguranca.template.md),
-[`banco-de-dados.template.md`](../assets/templates/banco-de-dados.template.md) e
-[`api.template.md`](../assets/templates/api.template.md). Cada modelo diz no topo quando
-**não** criá-lo.
+[`banco-de-dados.template.md`](../assets/templates/banco-de-dados.template.md),
+[`api.template.md`](../assets/templates/api.template.md),
+[`manutencao.template.md`](../assets/templates/manutencao.template.md) e
+[`plano-do-squad.template.md`](../assets/templates/plano-do-squad.template.md). O relatório
+de segurança de cada release tem o seu em
+[`relatorio-de-seguranca.template.md`](../assets/templates/relatorio-de-seguranca.template.md).
+Cada modelo diz no topo quando **não** criá-lo.
+
+Com squad (R19), quem aplica esta referência no fechamento é o **documentador**, lendo o
+código pronto; o desenvolvedor continua responsável pelos comentários e pelo TSDoc do que
+escreveu.
 
 ---
 
@@ -120,6 +131,7 @@ documentos de `docs/`. Uma mudança pode aparecer nas duas.
 | Dado pessoal novo (campo, finalidade ou retenção) | | ✅ | ✅ | ✅ | | | ✅ | |
 | Texto de interface (R17) | | | ✅ | ✅ | | | ✅ | |
 | Convenção nova, ou armadilha descoberta | | | | | ✅ | | | |
+| Papel do squad ajustado, skill do ecossistema instalada ou atualizada | | ✅ | | | ✅ | | | |
 | Refatoração sem mudança visível | | | | | | | | |
 
 ### 2b. Código e `docs/`

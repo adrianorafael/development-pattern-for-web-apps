@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "development-pattern-for-web-apps",
-      "description": "Padrão de desenvolvimento e guarda-corpo para apps web pessoais em Next.js + Tailwind + Supabase na Vercel, com foco em segurança (RLS, Auth, Storage), ambiente reproduzível, migrações seguras, higiene do agente de IA e QA automatizável.",
+      "description": "Padrão de desenvolvimento e guarda-corpo para apps web pessoais em Next.js + Tailwind + Supabase na Vercel, com squad multiagente (quem escreve não aprova), foco em segurança (RLS, Auth, Storage), código limpo, interface usável e acessível, skills oficiais do ecossistema conferidas, ambiente reproduzível, migrações seguras e QA automatizável.",
       "source": "./"
     }
   ]

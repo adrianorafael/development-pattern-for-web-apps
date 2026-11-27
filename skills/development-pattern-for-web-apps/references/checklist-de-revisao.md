@@ -179,6 +179,28 @@ proteção evita e qual é a correção de verdade. Se uma delas aparecer no dif
 
 ---
 
+## 4c: Código limpo e padrões (R20)
+
+Responsável: o **revisor de código** (R19). O checklist completo está em
+[codigo-limpo-e-padroes.md](codigo-limpo-e-padroes.md) §6.
+
+- [ ] Camadas com a dependência apontando para dentro; padrão de projeto só onde resolve um problema real
+- [ ] Buscas independentes em paralelo; `'use client'` só nas folhas
+- [ ] Teste unitário do desenvolvedor no mesmo commit, com o RF no nome
+
+---
+
+## 4d: Interface usável, acessível e rápida (R21)
+
+Responsável: o **designer de UX** (R19). O checklist completo está em
+[interface-usavel-e-acessivel.md](interface-usavel-e-acessivel.md) §6.
+
+- [ ] As dez heurísticas e o teste do olho apertado nas telas do diff
+- [ ] WCAG 2.2 AA: contraste, foco, alvo de toque, teclado, cor nunca sozinha
+- [ ] LCP, INP e CLS dentro do orçamento no preview, em modo celular
+
+---
+
 ## 5. Ambiente e banco (R9, R10)
 
 - [ ] Toda variável nova está em `lib/env.ts` (esquema Zod) **e** em `.env.example`
@@ -290,3 +312,75 @@ Honestamente e com números:
 > roteiro de QA atualizado com 6 casos novos, sendo 3 de segurança.
 
 Nunca "revisado, está tudo certo". Diga o que encontrou, o que corrigiu e o que ficou.
+
+**Quem revisa não é quem escreveu (R19).** Com squad, esta revisão é do papel de segurança e
+do revisor de código, num contexto que não construiu o diff; sem subagentes, numa sessão
+nova aberta só com a spec e o diff ([squad-multiagente.md](squad-multiagente.md) §5).
+
+---
+
+## 10. Modos de falha que esta skill existe para evitar
+
+O mapa de sintoma para regra. Quando um defeito aparece, a linha correspondente diz qual
+regra faltou e qual referência ler. Saiu do `SKILL.md` na 2.2.0 para deixar o arquivo que
+carrega em toda sessão mais curto.
+
+| Sintoma | Causa raiz | Regra |
+| --- | --- | --- |
+| Banco vazado, registros apagados, login burlado com `' OR '1'='1` | Dado do usuário concatenado em SQL | R5 |
+| `DATABASE_URL` ou a secret key do Supabase no histórico do GitHub | `.env` versionado em vez de ignorado | R1 |
+| Chave colada no chat "só para testar" e nunca trocada | Segredo tratado como texto comum | R1 |
+| Secret key do Supabase legível no JavaScript do navegador | Segredo com prefixo `NEXT_PUBLIC_` | R1 |
+| Qualquer visitante lê a tabela inteira com a publishable key | RLS desligada, ou tabela criada sem política | R7 |
+| Usuário vira admin editando o próprio perfil | Papel lido de `user_metadata`, que o usuário edita | R7 |
+| Arquivo privado acessível por link, sem login | Bucket público, ou sem política em `storage.objects` | R7 |
+| Login próprio com falha de recuperação de senha | Autenticação feita do zero em vez do Supabase Auth | R7 |
+| Fatura de API de IA de quatro dígitos num fim de semana | Sem rate limiting e sem teto de gasto no provedor | R7 |
+| Projeto pessoal virou público por engano, com `.env` dentro | Repositório criado sem `--private` | R2 |
+| `<script>` do usuário executando no painel admin | Saída impressa sem escapar | R6 |
+| Formulário de exclusão disparado por um site de terceiros | Sem token CSRF | R7 |
+| Usuário A abre `/pedido?id=8` e vê o pedido do usuário B | Sem verificação de autorização por registro | R7 |
+| Senhas em MD5, em SHA puro, ou em texto plano | Senha guardada pelo app em vez do Supabase Auth | R7 |
+| App sobe em produção e quebra na primeira requisição: `undefined` onde devia haver URL | Variável de ambiente não validada na carga | R9 |
+| Ninguém consegue rodar o projeto num clone novo | Sem `.env.example`, sem migração e seed por script | R9 |
+| Deploy novo subiu antes da migração: telas em branco | Migração aplicada depois da promoção, ou fora de ordem | R10 |
+| Backup existia, mas ninguém sabia restaurar, e o dump estava incompleto | Restauração nunca ensaiada | R10 |
+| Rollback feito, e o código antigo quebra procurando a coluna que a migração apagou | Migração destrutiva no mesmo release, sem expand → contract | R10 |
+| Teste no preview apagou dado de produção | Preview apontando para o banco de produção | R10 |
+| Bug corrigido volta três versões depois | Sem suíte de regressão que cresce | R11 |
+| "Testei e está tudo funcionando", e não estava | Teste manual sem roteiro, sem resultado esperado escrito | R11 |
+| Três deploys e todos reportando `1.0.0` | Versão não subiu por publicação | R13 |
+| Ninguém sabe qual migração já rodou naquele banco | Versão do schema não gravada na base | R13 |
+| Deploy derrubou o site e ninguém sabe como voltar | `vercel rollback` e backup do banco não documentados | R14 |
+| Cinco commits de "tenta assim" até o build passar | Correção sem reprodução local | R16 |
+| Build verde com `ignoreBuildErrors`, e o erro de tipo estourando em produção | Amputação em vez de correção | R16 |
+| Funciona em produção e quebra no preview | Variável de ambiente que só existe num dos dois | R16 |
+| O texto da tela parece gerado por IA e o usuário desconfia do produto | Travessão e muletas genéricas | R17 |
+| O histórico do seu projeto pessoal credita uma ferramenta como coautora | Trailer automático não desligado | R18 |
+| README descreve o app de duas versões atrás, e alguém acredita nele | Documentação deixada para depois do commit | R13 |
+| Comentário garante uma coisa que o código deixou de fazer | Comentário dos trechos que chamam o código alterado não revisado | R13 |
+| Ninguém sabe por que o projeto usa aquela biblioteca, nem se ainda usa | Dependência entrou sem motivo registrado e nunca saiu | R13 |
+| Configuração de painel esquecida ao trocar de conta: Redirect URLs, teto de gasto, proteção do preview | Ações manuais fora do código não documentadas em `docs/seguranca.md` | R13 |
+| Ninguém lembra por que se escolheu aquele caminho, e a discussão recomeça | Decisão não registrada em `docs/decisoes/` | R13 |
+| `TODO` sem descrição esquecido no código há um ano | Pendência sem o que falta e por quê | R13 |
+| App bancário dizendo "Ops, algo deu errado" depois de uma transferência | Linguagem sem pesquisa do domínio | R17 |
+| Formulário de ITSM chamando pedido de acesso de "problema" | Vocabulário canônico do setor ignorado | R17 |
+| A URL é `/users/new?step=2`: inglês, técnica e dependente de query string | Pasta de rota nomeada sem convenção | R15 |
+| Todo link publicado quebrou ao renomear uma pasta de rota | Renomeação sem redirect 301 em `next.config.ts` | R15 |
+| `Property 'xyz' does not exist` depois de "deveria funcionar" | Prop inventada de memória | R4 |
+| Pacote com nome parecido instalado, com script de instalação malicioso | Nome sugerido pela IA não conferido | R4 |
+| "Resolvi desligando a RLS", e o app foi ao ar assim | Proteção desligada para fazer funcionar | R12 |
+| O agente apagou arquivos fora do projeto, ou rodou um comando que ninguém leu | Agente na pasta pessoal, comandos aprovados em lote | R12 |
+| O agente seguiu uma instrução escondida numa issue ou numa página | Conteúdo de terceiros tratado como instrução | R12 |
+| O mesmo agente escreveu o código, o teste e o "está tudo certo", e o defeito chegou ao preview | Verificação feita por quem produziu | R19 |
+| Dois agentes editaram o mesmo arquivo em paralelo e um apagou o trabalho do outro | Escritores sem worktree isolada | R19 |
+| Um agente "aprovou" a spec ou o push em nome da pessoa | Portão delegado a um papel | R19 |
+| Página de 600 linhas que ninguém consegue testar nem mudar | Componente-deus, camadas misturadas | R20 |
+| A página espera a soma de três buscas | `await` em série de buscas independentes | R20 |
+| Teste verde com o comportamento errado | Teste unitário que repete a implementação | R20 |
+| Botão principal perdido entre cinco ações de mesmo peso | Hierarquia visual e Gestalt ignorados | R21 |
+| Quem usa teclado ou leitor de tela não consegue enviar o formulário | `div` clicável, rótulo ausente, foco preso | R21 |
+| A página abre em cinco segundos no celular | LCP e CLS fora do orçamento, nunca medidos | R21 |
+| A skill instalada segue a API de seis meses atrás | Skill do ecossistema nunca atualizada | R12 |
+| Uma skill de terceiro roda instrução escondida com as suas credenciais | Skill instalada sem varredura e sem procedência | R12 |
+

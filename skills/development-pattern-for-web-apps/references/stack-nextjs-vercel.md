@@ -130,7 +130,8 @@ Os scripts do `package.json` que o resto da skill assume:
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "vitest run",
+    "test": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
     "check:env": "node --conditions=react-server --env-file-if-exists=.env.local lib/env.ts",
     "prebuild": "node --conditions=react-server --env-file-if-exists=.env.local lib/env.ts",
     "db:migrate": "supabase db push",
@@ -140,6 +141,11 @@ Os scripts do `package.json` que o resto da skill assume:
   }
 }
 ```
+
+`test` roda só os unitários, que são do desenvolvedor e não precisam de banco;
+`test:integration` roda os de integração, que são do QA e precisam do Supabase local ou de
+branch (R19). O argumento de `vitest run` filtra os arquivos de teste pelo caminho
+(`cli.command("run [...filters]")` em `vitest` 5.1.2, conferido em 2026-11-27).
 
 `supabase` é o CLI, instalado como devDependency (`npm i -D supabase`), e o `npm run` o acha
 em `node_modules/.bin`. `db:migrate` aplica as migrações pendentes no projeto linkado
@@ -369,7 +375,9 @@ nunca chega ao CSS, e some da tela sem erro.
 - Ordem de `<h1>`…`<h3>` sem pular nível.
 - Modal devolve o foco ao elemento que o abriu e fecha com `Esc`.
 
-O roteiro de QA (R11) tem uma suíte para isso.
+O roteiro de QA (R11) tem uma suíte para isso. Usabilidade, Gestalt, os critérios da WCAG
+2.2 que esta lista não cobre e o orçamento de desempenho estão em
+[interface-usavel-e-acessivel.md](interface-usavel-e-acessivel.md) (R21).
 
 ---
 
@@ -461,14 +469,19 @@ export async function GET() {
 
 ```
 tests/
-├── unit/           # Vitest: funções puras, validações, formatação
-└── integration/    # Server Actions e acesso a dados com banco de teste
-e2e/                # Playwright: fluxos de interface
+├── unit/           # Vitest: funções puras, validações, formatação · escritos pelo desenvolvedor
+└── integration/    # Server Actions e acesso a dados com banco de teste · escritos pelo QA
+e2e/                # Playwright: fluxos de interface · escritos pelo QA
 ```
 
 ```bash
 npx tsc --noEmit && npm run lint && npm test && npm run build
+npm run test:integration && npx playwright test     # QA, com o Supabase local ou de branch
 ```
+
+Quem escreve o código escreve o teste unitário; o teste de integração e o E2E são de quem
+não escreveu (R19), para não carregarem a mesma premissa. Como escrever um bom teste
+unitário: [codigo-limpo-e-padroes.md](codigo-limpo-e-padroes.md) §5.
 
 O E2E do Playwright e o roteiro do Cowork (R11) se complementam: o Playwright trava a
 regressão em CI; o roteiro cobre exploração, usabilidade e segurança que um script não

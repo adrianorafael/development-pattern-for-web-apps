@@ -12,6 +12,12 @@ Neste padrão a spec tem uma segunda função, tão importante quanto: **ela é 
 de teste**. O roteiro de QA (R11) não é inventado no fim; ele é derivado dos requisitos
 numerados que a spec definiu antes de existir código.
 
+Cada fase tem um **dono** no squad (R19): pesquisa e spec são do arquiteto, com o designer
+de UX e a segurança; o build é do desenvolvedor; a validação é de QA, segurança, revisor e
+designer em paralelo; o release é do documentador e do release. Os papéis, o tamanho do
+squad por nível e o formato do pedido a cada um estão em
+[squad-multiagente.md](squad-multiagente.md).
+
 ---
 
 ## Precisa de spec?
@@ -149,13 +155,27 @@ ambiente validado e migrações compatíveis com a versão anterior do código (
 
 Estrutura: [stack-nextjs-vercel.md](stack-nextjs-vercel.md) ·
 [bootstrap-do-ambiente.md](bootstrap-do-ambiente.md) ·
-[migracoes-e-rollback.md](migracoes-e-rollback.md).
+[migracoes-e-rollback.md](migracoes-e-rollback.md) ·
+[codigo-limpo-e-padroes.md](codigo-limpo-e-padroes.md) ·
+[interface-usavel-e-acessivel.md](interface-usavel-e-acessivel.md).
+
+O desenvolvedor entrega cada mudança com os **testes unitários** dela (R20 §5). O teste de
+integração não é dele: é do QA, na Fase 4.
 
 ---
 
 ## Fase 4: Validação
 
-Nada aqui é opcional. Nesta ordem: os testes baratos primeiro.
+Nada aqui é opcional. Nesta ordem: os testes baratos primeiro. Com squad, QA, segurança,
+revisor de código e designer de UX rodam esta fase **em paralelo**, cada um num contexto
+que não escreveu o código; os defeitos voltam ao desenvolvedor e o QA reconfirma.
+
+**Integração e E2E, do QA**
+
+```bash
+npm run test:integration   # Server Actions e dados contra o Supabase local ou de branch
+npx playwright test        # fluxos de interface
+```
 
 **Código**
 
@@ -183,7 +203,10 @@ bash skills/development-pattern-for-web-apps/assets/scripts/scan-sql-injection.s
 bash skills/development-pattern-for-web-apps/assets/scripts/scan-linguagem.sh
 ```
 
-Mais o [checklist de revisão](checklist-de-revisao.md) (R12), lido contra o diff real.
+Mais o [checklist de revisão](checklist-de-revisao.md) (R12), lido contra o diff real, a
+skill `security-audit` da Cloudflare em modo de orientação sobre o diff
+([skills-do-ecossistema.md](skills-do-ecossistema.md) §5) e a `web-design-guidelines` sobre
+os arquivos de interface.
 
 Reporte com honestidade. Se o lint tem 3 avisos, diga "3 avisos, são estes", nunca
 "passou tudo".
@@ -254,3 +277,7 @@ que custam:
 - **`specs/`**: o registro do projeto. Quando o comportamento muda, a spec muda no mesmo
   commit do código. Uma spec que divergiu do código é pior que nenhuma spec.
 - **`qa/roteiro-de-testes.md`**: a memória do que já quebrou uma vez.
+- **`docs/squad.md`** e **`docs/manutencao.md`**: quem faz o quê neste projeto e onde mexer
+  para cada tipo de mudança, para a próxima sessão não improvisar outra divisão.
+- **`skills-lock.json`**: o commit de cada skill do ecossistema, para a próxima sessão
+  conferir se há atualização em vez de supor.

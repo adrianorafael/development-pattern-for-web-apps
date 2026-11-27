@@ -4,6 +4,13 @@
 > que outro agente consegue **executar** navegando pela aplicação, sem ter participado do
 > desenvolvimento e sem fazer perguntas.
 
+Com squad (R19), quem escreve e mantém o roteiro é o **QA**, o papel que não escreveu o
+código: ele lê a spec antes do diff, escreve os testes de integração e E2E, executa o
+roteiro no preview (pelo Chrome DevTools MCP ou entregando ao Cowork) e devolve cada defeito
+ao desenvolvedor. Na suíte de interface entram também as heurísticas de usabilidade, a WCAG
+2.2 AA e o orçamento dos Core Web Vitals no celular
+([interface-usavel-e-acessivel.md](interface-usavel-e-acessivel.md)).
+
 O roteiro não é um resumo do que foi feito. É um **procedimento**. A diferença aparece na
 frase que cada passo produz: "verificar se a listagem funciona" não é testável; "clicar em
 `Filtrar` e conferir que a tabela exibe exatamente 2 linhas, ambas com status `Fechado`" é.

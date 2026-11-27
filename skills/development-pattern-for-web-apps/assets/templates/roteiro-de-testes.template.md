@@ -350,6 +350,13 @@ Tabelas do schema `public` cobertas pelo CT-SEC-031: `<perfis · chamados · ane
 | CT-UI-010 · Duplo clique no botão de envio | Não cria registro duplicado |
 | CT-UI-011 · Estado de carregamento | Visível em toda tela que busca dado |
 | CT-UI-012 · Estado de erro | Mensagem amigável + ação de tentar de novo |
+| CT-UI-013 · Alvo de toque (WCAG 2.2, 2.5.8) | Todo controle com pelo menos 24 × 24 px CSS; ação principal no celular com 44 px |
+| CT-UI-014 · Foco sob o cabeçalho fixo (2.4.11) | Com Tab, o elemento focado nunca fica inteiro escondido pelo cabeçalho |
+| CT-UI-015 · Login com gerenciador de senha (3.3.8) | Colar a senha funciona; o gerenciador preenche os campos |
+| CT-UI-016 · Contraste de não texto (1.4.11) | Borda de campo, ícone e anel de foco com 3:1 ou mais |
+| CT-UI-017 · Cor como único sinal (1.4.1) | Erro e estado aparecem também em texto ou ícone |
+| CT-UI-018 · Desempenho no celular (R21) | No preview, modo celular: LCP até 2,5 s, CLS até 0,1; INP até 200 ms nas interações principais |
+| CT-UI-019 · Heurísticas e Gestalt (R21) | Ação principal identificável sem ler o texto; retorno visível em até 1 s após cada ação |
 
 ### 6.1 Rotas e URLs (R15)
 
