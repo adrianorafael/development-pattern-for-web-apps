@@ -14,12 +14,108 @@ a fonte da verdade, do mesmo jeito que o `package.json` é para um app.
 
 ## [Não publicado]
 
+## [2.3.0] - 2026-11-28
+
+Correção geral depois de uma revisão completa da 2.2.0, feita por leitores independentes
+(a R19 aplicada à própria skill). Versão MINOR: nenhuma regra muda de número e nenhuma
+referência ou template sai, mas **comandos mudam**. Quem já usa a skill num app precisa
+olhar os três primeiros itens de "Alterado".
+
+### Corrigido
+
+- **CLI do Supabase 3.x.** Desde a 3.0.0 (2026-11-02), `db push`, `db dump`, `db reset`,
+  `migration list` e `migration repair` agem no banco **local** por padrão, e o projeto
+  hospedado exige `--remote`. A skill ensinava o comportamento da 2.x: num app novo,
+  `npm run db:migrate` não migrava o projeto e o `db dump` copiava o banco local. Todos os
+  comandos foram relidos na ajuda do CLI 3.4.0 e reescritos.
+- **Migração dentro do build** deixou de ser apresentada como opção: contrariava a R10 e a
+  R14 (rodava sem portão, sem backup e em cada Preview).
+- **Cookie de sessão**: o checklist e o roteiro exigiam `HttpOnly`, que o `@supabase/ssr`
+  não usa por projeto. O caso `CT-SEC-018` reprovava sempre, ou alguém forçava a flag e
+  quebrava o login.
+- **Laço infinito no exemplo de exclusão de conta** da linha de base de segurança: a
+  listagem do Storage devolvia pastas, que o `remove` não apaga.
+- **Hook `pre-commit`**: procurava os scanners num caminho que só existe neste repositório
+  e, no app, só avisava "varredura pulada". Agora falha fechado.
+- **Scanners com uma pasta como argumento** devolviam "Limpo" sem varrer nada. Agora varrem
+  a pasta, e caminho que não existe é erro (código 2).
+- **`scan-secrets.sh --stdin`** acusava também a linha removida de um diff, o que bloqueava
+  o commit que apaga um segredo.
+- **Hook `commit-msg`**: a alternativa "AI", com busca sem diferenciar caixa, recusava
+  coautor humano com "ai" no nome ou no e-mail. Agora só casa a palavra inteira.
+- **Receita de limpeza de histórico** em `git-e-publicacao.md`: não cobria "Generated
+  with", diferenciava caixa e apagava coautor humano.
+- **Roteiro de QA**: pressupunha os usuários A e B, que o seed não criava. `npm run
+  db:seed:exemplos` passa a criá-los, com senha vinda de `QA_SENHA_DE_TESTE`, e recusa
+  rodar em produção.
+- **Troca de coluna em três releases** em todo lugar: README e página ensinavam dois, o que
+  quebra no rollback.
+- **Route Handler de exemplo** sem a conferência de origem que a própria referência exige.
+- **Squad**: o verificador independente de N1 não existia como papel; as restrições de
+  ferramenta dos papéis eram só texto; a varredura das skills não cobria o commit de fato
+  instalado; a ordem das fases pedia um preview que ainda não existia; faltavam registro
+  único de defeito, árbitro e limite de voltas.
+- **Três erros técnicos** em `codigo-limpo-e-padroes.md`: estado de módulo no serverless, a
+  explicação do `(select auth.uid())` e o `Promise.all` sem a ressalva da conexão direta.
+- **`SKILL.md`**: os níveis N1 a N4 e o tamanho do squad de cada um agora estão nele; as
+  regras R3, R7, R9, R10, R13, R15, R17, R18 e R19 voltaram a dizer, na própria linha, o
+  que um agente precisa para não violá-las.
+- Referências que ficaram com redação de agente único na 2.2.0 (release, fluxo, checklist,
+  roteiro, git), contagens e seções citadas erradas, rodapé da página em 2.1.0.
+
+### Alterado
+
+- **Scripts do app** (`package.json`): `db:migrate` é `supabase db push --remote`,
+  `db:migrate:conferir` leva `--remote --dry-run`, `db:status` é `supabase migration list
+  --remote` e `db:reset:local` é `supabase db reset`. `--linked` e `--local` saem de todos
+  os exemplos: estão depreciados na 3.x.
+- **Produção é nomeada no comando** (`--remote=SEU-PROJECT-REF-DE-PRODUCAO`), e a pasta
+  nunca mais é vinculada ao projeto de produção.
+- **`VERCEL_TOKEN` vive em `.env`**, não em `.env.local`, que o `vercel env pull` reescreve.
+  O token nunca vai na linha de comando.
+- **Scanners no app ficam em `scripts/scan/`**: a Fase 0 copia os quatro para lá, e hooks,
+  papéis e referências os chamam por esse caminho.
+- **Papéis**: restrição por `disallowedTools` (nenhum papel de leitura edita arquivo, e só a
+  segurança pode delegar, para a auditoria completa); descrições com até 200 caracteres.
+- **Mudança trivial** dispensa a spec e o squad, e só isso: a lista de regras que continuam
+  valendo foi escrita.
+- **Fase 0 uma vez por projeto**; skills e plugins conferidos no bootstrap e no início de
+  cada ciclo de release. Em N1 nenhuma skill externa é obrigatória.
+- **Core Web Vitals**: LCP e CLS medidos em laboratório no preview; INP e percentil 75 só
+  com visitas reais, depois do deploy.
+- **Piso de segurança com dezoito itens (P1 a P18).** A R7 já dizia que limite de taxa,
+  CORS restrito, teto de gasto e minimização de dado pessoal eram piso, mas a lista parava
+  no P14. Os quatro viraram P15 a P18, e "rate limit simples" saiu dos acréscimos de N1.
+- **`seed.ts.template`**: `--com-exemplos` cria os usuários de teste A e B e os chamados
+  deles (5 e 2). O administrador deixa de receber chamados de exemplo.
+- **`proxy.ts.template`** ganha a canonicalização de caixa (308 para minúsculas) que a
+  referência de rotas descrevia num arquivo à parte; a recuperação de senha deixa de pôr o
+  token no caminho da URL.
+- **Driver `postgres` fixado em `^3.4.9`**: a 4.x já existe e não foi conferida.
+- **Revisor humano em N3 e N4**: uma regra só. Projeto de uma pessoa: ela assina como
+  revisora e a spec registra o risco aceito.
+- Fotografia de versões refeita em 2026-11-28 (next 16.4.6, supabase CLI 3.4.0, vercel CLI
+  68.0.0, entre outras). As citações de linha de `.d.ts` continuam valendo para a versão
+  escrita ao lado de cada uma.
+
+### Adicionado
+
+- **Papel `verificador`**: o verificador único de N1, que faz QA, segurança e revisão num
+  contexto que não escreveu o código. São nove definições em `assets/agents/`.
+- **`tests/scanners.sh`**: os scanners e os hooks contra exemplos bons e ruins, gerados na
+  hora, cobrindo os casos da spec que citavam fixtures que não existiam.
+- **`tests/consistencia.sh`**: contagens, versão única, orçamento do `SKILL.md`, cabeçalho
+  dos papéis, links e comandos que não podem voltar.
+- **Workflow `verificar.yml`**: roda os dois testes e os scanners a cada push e pull request.
+- Casos novos e alinhados no roteiro, registro de defeito `DEF-nnn` com teto de três voltas,
+  e o texto de passagem para quem trabalha sem subagentes.
+
 ## [2.2.0] - 2026-11-27
 
 A skill passa a trabalhar em **squad multiagente**: oito papéis especialistas, conduzidos
 pela sessão principal, em que quem escreve nunca aprova. Versão MINOR: as regras R1 a R18
-mantêm número e conteúdo, nenhuma referência ou template foi removido; as três regras
-novas e os papéis são acréscimos.
+mantêm o número, e só a R12 foi ampliada; nenhuma referência ou template foi removido; as
+três regras novas e os papéis são acréscimos.
 
 ### Adicionado
 

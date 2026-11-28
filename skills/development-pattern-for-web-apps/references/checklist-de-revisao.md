@@ -1,7 +1,8 @@
 # Checklist de revisão: leia o código de IA como código hostil
 
 > Regra **R12**. Antes de todo push, este checklist roda contra o diff que existe, não
-> contra a intenção, não contra a lembrança do que foi escrito.
+> contra a intenção, não contra a lembrança do que foi escrito. Quem o roda não é quem
+> escreveu o código (R19), e quem o roda não corrige: devolve.
 
 Código gerado por IA falha de um jeito particular: ele é **plausível**. Compila, passa no
 lint, tem nomes coerentes e comentários confiantes, e ainda assim interpola um `searchParams` no
@@ -9,12 +10,22 @@ lint, tem nomes coerentes e comentários confiantes, e ainda assim interpola um 
 estagiário competente é o erro; revise-o como se fosse de alguém tentando passar algo
 despercebido.
 
-**Rode contra o diff real:**
+**Rode contra o diff real.** Quem revisa um ramo já commitado (o papel de segurança, o
+revisor de código, o `verificador`) usa o diff do ramo, não o *staging*, que para ele está
+vazio:
 
 ```bash
-git diff --cached
-git diff --cached --stat
+git diff main...HEAD            # tudo o que o ramo traz em relação à main
+git diff main...HEAD --stat
+git diff main...HEAD | bash scripts/scan/scan-secrets.sh --stdin
+bash scripts/scan/scan-doc-sync.sh --head
 ```
+
+`git diff --cached` fica só para o pré-commit: é o que o hook lê, e o que quem escreve
+confere antes de cada commit.
+
+Os scanners vivem em `scripts/scan/`, no repositório do app: a Fase 0 copia os quatro da
+skill instalada para lá, e eles ficam versionados com o código.
 
 **Exceção: o primeiro lançamento revisa o repositório inteiro, não o diff.** Antes da primeira
 publicação em produção, o checklist roda contra todos os arquivos versionados, porque nenhum
@@ -44,15 +55,15 @@ O mesmo vale depois de uma troca grande de mãos (outro agente, outra pessoa, me
 - [ ] Cliente do Supabase só com métodos tipados (`.eq`, `.in`, `.ilike`); nenhum `.or(`/`.filter(` com template literal que contenha `${`: a string é um filtro do PostgREST, e entrada do usuário nela é injeção de filtro
 - [ ] Função SQL chamada por `.rpc()` não concatena texto (`EXECUTE format(...)` só com `%L`/`%I`); `security definer` com `set search_path = ''` e conferência de `auth.uid()` dentro
 - [ ] Consulta pela conexão direta (`POSTGRES_URL`) leva o dono no `WHERE`: esse caminho não passa pela RLS
-- [ ] `bash .../scan-sql-injection.sh` limpo
+- [ ] `bash scripts/scan/scan-sql-injection.sh` limpo
 
 ### Segredos (R1)
 
 - [ ] Nenhuma credencial, chave ou token no diff
-- [ ] `.env`, `.env.local`, `.env*.local`, dumps de banco, `*.pem` fora do staging
+- [ ] `.env`, `.env.local`, `.env*.local`, dumps de banco, `*.pem` fora do diff e do *staging*
 - [ ] Nada sensível em variável `NEXT_PUBLIC_`; nenhum `NEXT_PUBLIC_` com `SECRET`, `SERVICE_ROLE`, `PASSWORD`, `TOKEN` ou `PRIVATE` no nome
 - [ ] Secret key do Supabase (`sb_secret_…`) lida só em `criarClienteAdmin()` de `lib/supabase/server.ts`, arquivo com `import 'server-only'`
-- [ ] `bash .../scan-secrets.sh --stdin` limpo sobre o conteúdo staged
+- [ ] `git diff main...HEAD | bash scripts/scan/scan-secrets.sh --stdin` limpo (no pré-commit, o mesmo com `git diff --cached`)
 
 ### Entrada e saída (R6)
 
@@ -60,8 +71,8 @@ O mesmo vale depois de uma troca grande de mãos (outro agente, outra pessoa, me
 - [ ] Toda saída passa pelo JSX (React escapa); nenhum HTML montado em string
 - [ ] Nenhum `dangerouslySetInnerHTML` sem sanitização de allowlist no servidor
 - [ ] `href`/`src` de usuário filtrados por protocolo
-- [ ] Route Handler que muda estado confere `Origin` contra `Host` ou exige token (Server Actions já conferem)
-- [ ] Cookie de sessão com `HttpOnly`, `Secure` e `SameSite=Lax`
+- [ ] Route Handler que muda estado confere a origem: `Origin` contra `Host`, com allowlist dos domínios do app (`origemConfiavel`, [linha-de-base-de-seguranca.md](linha-de-base-de-seguranca.md) §4). Server Actions já conferem; o padrão não usa token CSRF
+- [ ] Cookie de sessão gravado só pelo `@supabase/ssr`: `SameSite=Lax` e `Path=/` presentes; `HttpOnly` ausente por projeto do `@supabase/ssr` ([linha-de-base-de-seguranca.md](linha-de-base-de-seguranca.md) §3); o site só responde em HTTPS (HSTS). Nenhum código força `HttpOnly` nem grava cookie de sessão à mão
 - [ ] Nenhum `GET` com efeito colateral
 - [ ] Upload: Supabase Storage em bucket privado com `fileSizeLimit` e `allowedMimeTypes`, caminho gerado começando pelo id do usuário, tipo conferido pelos bytes no servidor, nunca disco local
 - [ ] Arquivo entregue por `createSignedUrl` de vida curta depois de conferir o dono; nenhum `getPublicUrl` para arquivo de pessoa
@@ -79,7 +90,7 @@ O mesmo vale depois de uma troca grande de mãos (outro agente, outra pessoa, me
 - [ ] Toda tabela nova em `public` nasce com `enable row level security` e política por dono `(select auth.uid()) = usuario_id`, na mesma migração (P13)
 - [ ] Política nova não lê `user_metadata`; política de Storage confere a pasta do usuário
 - [ ] `criarClienteAdmin()` só depois de conferir a autorização no código, e nunca em rota que entrega dado ou arquivo ao usuário
-- [ ] Sessão regenerada no login; expiração por inatividade
+- [ ] Sessão é do Supabase Auth: login por `signInWithPassword` (sessão nova a cada login), logout por `signOut()`, e a troca de senha encerra as outras sessões com `signOut({ scope: 'others' })`. Expiração por inatividade não é código do app: se a spec exige, é configuração de sessões do painel do Auth, anotada em `docs/seguranca.md`
 - [ ] Mensagem de login idêntica para usuário inexistente e senha errada
 - [ ] Erros logados, nunca exibidos com detalhe técnico
 
@@ -121,16 +132,12 @@ proteção evita e qual é a correção de verdade. Se uma delas aparecer no dif
 
 ## 3. Qualidade e manutenção
 
-- [ ] Nenhum bloco duplicado que deveria ser função ou componente (R8)
-- [ ] Nomes em português, coerentes com o resto do projeto
-- [ ] Funções curtas e com uma responsabilidade
-- [ ] Nenhum "número mágico" sem constante nomeada
+Camadas, nomes, tamanho de função, número mágico, `select` com colunas explícitas, paginação
+e índice: é a seção **4c**, do **revisor de código**. Aqui fica só o que ela não cobre:
+
 - [ ] Nenhuma dependência nova sem justificativa na spec
 - [ ] `npm audit --omit=dev` sem vulnerabilidade crítica
-- [ ] Índice no banco para toda coluna nova usada em `WHERE`, `JOIN` ou `ORDER BY`
 - [ ] Nenhuma consulta dentro de laço (problema N+1)
-- [ ] Listagem com paginação e teto: nenhum `SELECT` sem `LIMIT` sobre tabela que cresce
-- [ ] Nenhum `SELECT *` em código de produção
 
 ### Comentários e TSDoc ([documentacao-do-projeto.md](documentacao-do-projeto.md) §4 e §5)
 
@@ -146,18 +153,18 @@ proteção evita e qual é a correção de verdade. Se uma delas aparecer no dif
 
 ## 4. Interface (R8)
 
+Rótulo, foco, contraste, alvo de toque, heurísticas e desempenho: é a seção **4d**, do
+**designer de UX**. Aqui fica só o que ela não cobre:
+
 - [ ] Componentes reutilizados; nada de HTML copiado e colado
 - [ ] Cores e espaçamentos por token do tema; nenhum hex solto
 - [ ] Nenhum nome de classe Tailwind montado em runtime
-- [ ] Todo campo com rótulo associado
-- [ ] Foco visível em todo elemento interativo
-- [ ] Contraste mínimo AA
 - [ ] Layout verificado em 375 px, 768 px e 1440 px
 - [ ] Nenhum erro no console do navegador
 
 ## 4a: Linguagem do texto (R17)
 
-- [ ] Zero travessão em texto visível ao usuário; `scan-linguagem.sh` limpo
+- [ ] Zero travessão em texto visível ao usuário; `bash scripts/scan/scan-linguagem.sh` limpo
 - [ ] Nenhuma muleta de texto gerado (`Além disso`, `Mergulhe`, `solução robusta`)
 - [ ] Vocabulário do domínio respeitado e consistente entre telas
 - [ ] Botões com verbo dizendo o que acontece, nunca `OK` sozinho
@@ -171,7 +178,6 @@ proteção evita e qual é a correção de verdade. Se uma delas aparecer no dif
 - [ ] Português, minúsculas, kebab-case, sem acento e sem underscore
 - [ ] Ação é verbo no infinitivo; coleção é substantivo plural
 - [ ] Nenhuma navegação depende de query string
-- [ ] Nenhum `GET` com efeito colateral
 - [ ] Rota renomeada mantém 301 da antiga, registrado no CHANGELOG
 - [ ] Página inexistente responde 404, não 200
 - [ ] URLs geradas por constante ou `Link` com `typedRoutes`, nunca escritas à mão duas vezes
@@ -185,8 +191,8 @@ Responsável: o **revisor de código** (R19). O checklist completo está em
 [codigo-limpo-e-padroes.md](codigo-limpo-e-padroes.md) §6.
 
 - [ ] Camadas com a dependência apontando para dentro; padrão de projeto só onde resolve um problema real
-- [ ] Buscas independentes em paralelo; `'use client'` só nas folhas
-- [ ] Teste unitário do desenvolvedor no mesmo commit, com o RF no nome
+- [ ] Buscas independentes em paralelo no cliente do Supabase (na conexão direta, em série ou numa consulta só); `'use client'` só nas folhas
+- [ ] Teste unitário do desenvolvedor no mesmo commit do código que ele cobre, com o RF no nome
 
 ---
 
@@ -197,7 +203,7 @@ Responsável: o **designer de UX** (R19). O checklist completo está em
 
 - [ ] As dez heurísticas e o teste do olho apertado nas telas do diff
 - [ ] WCAG 2.2 AA: contraste, foco, alvo de toque, teclado, cor nunca sozinha
-- [ ] LCP, INP e CLS dentro do orçamento no preview, em modo celular
+- [ ] LCP e CLS dentro do orçamento no preview, medidos em laboratório em modo celular (`performance_start_trace` do Chrome DevTools MCP); INP e o percentil 75 conferidos no Speed Insights depois do deploy, com visitas reais
 
 ---
 
@@ -208,11 +214,17 @@ Responsável: o **designer de UX** (R19). O checklist completo está em
   `lib/supabase/browser.ts`, com as duas variáveis `NEXT_PUBLIC_` do Supabase)
 - [ ] A variável nova foi cadastrada no painel da Vercel nos ambientes certos
   (Production, Preview, Development), e o README diz onde
-- [ ] Um clone limpo sobe com `vercel env pull .env.local`, `supabase start` e
-  `supabase db reset` (migrações mais `supabase/seed.sql`), mais o seed do administrador, sem
-  passo manual não documentado
+- [ ] Um clone limpo sobe com a receita única da R9, sem passo manual não documentado
+  (CT-BOOT-001): `npm ci`, `vercel link && vercel env pull .env.local`,
+  `npx supabase link --project-ref SEU-PROJECT-REF` (uma vez, o projeto de Development),
+  `npm run db:migrate`, `npm run db:seed`, `npm run dev`
+- [ ] Nenhum script do `package.json` leva `--yes` nem troca o vínculo do Supabase: produção
+  é nomeada no comando, com `--remote=SEU-PROJECT-REF-DE-PRODUCAO`, e a confirmação do CLI é
+  lida e respondida por uma pessoa (R14)
 - [ ] Seed idempotente: rodar duas vezes não duplica nada; senha do administrador vem de
   variável, nunca fixa no código; o papel vai em `app_metadata`
+- [ ] `npm run db:seed:exemplos` (usuários de teste A e B, senha de `QA_SENHA_DE_TESTE`)
+  recusa rodar em produção; `QA_SENHA_DE_TESTE` não existe no ambiente Production
 - [ ] Migração nova criada por `supabase migration new <nome>`, em
   `supabase/migrations/<timestamp>_<nome>.sql`; nenhum arquivo renomeado nem editado depois de aplicado
 - [ ] A migração funciona com o código **anterior** ainda no ar (expand → migrate → contract);
@@ -221,7 +233,10 @@ Responsável: o **designer de UX** (R19). O checklist completo está em
 - [ ] Toda tabela criada pela migração tem RLS ligada e política na mesma migração
 - [ ] Preview aponta para um branch do Supabase (Branching) ou projeto separado, nunca para o
   banco de produção
-- [ ] Backup existe e a restauração foi ensaiada (P14); a data do último ensaio está anotada
+- [ ] Backup existe e a restauração foi ensaiada (P14); a data do último ensaio está anotada.
+  Dump de produção leva `--remote=SEU-PROJECT-REF-DE-PRODUCAO` e são três arquivos: schema,
+  dados (`--data-only --use-copy`) e papéis (`--role-only`). Sem `--remote`, o `db dump`
+  copia o banco local
 
 ## 6. Next.js e Vercel
 
@@ -241,16 +256,21 @@ Responsável: o **designer de UX** (R19). O checklist completo está em
 
 ## 7. Testes e documentação
 
-- [ ] `qa/roteiro-de-testes.md` atualizado no mesmo commit (R11)
+Cada teste tem dono (R19, R20): quem escreveu o código não escreve o teste de integração dele.
+
+- [ ] **Desenvolvedor:** `npm test` (unitários, `tests/unit/`) verde, com o número de testes no relatório
+- [ ] **QA:** `npm run test:integration` (integração e RLS, `tests/integration/`, com o Supabase local) verde
+- [ ] **QA:** `npx playwright test` (ponta a ponta, `e2e/`) verde
+- [ ] **QA:** `qa/roteiro-de-testes.md` atualizado na mesma entrega, no mesmo ramo, antes do portão do push (R11), e executado: o registro de execução traz os números reais, com a linha dos unitários do desenvolvedor
 - [ ] Casos de segurança criados para todo campo novo que chega ao banco
-- [ ] Defeito corrigido virou caso `CT-REG-nnn`
+- [ ] Todo defeito, de qualquer papel, registrado como `DEF-nnn` no roteiro; quem achou reconfirmou; defeito corrigido virou caso `CT-REG-nnn`
 - [ ] Spec atualizada se o comportamento mudou (R3)
 - [ ] README atualizado se o passo de subir do zero, as variáveis ou o uso mudaram (R13)
 - [ ] CHANGELOG com entrada datada (R13), e dependência nova ou removida em "Dependências", com versão e motivo
-- [ ] `docs/` atualizado conforme a matriz 2b de [documentacao-do-projeto.md](documentacao-do-projeto.md): `api`, `banco-de-dados`, `seguranca`, `arquitetura`, `decisoes/`, os que existirem
+- [ ] `docs/` atualizado conforme a matriz 2b de [documentacao-do-projeto.md](documentacao-do-projeto.md): `api`, `banco-de-dados`, `seguranca`, `arquitetura`, `decisoes/`, `manutencao`, `squad`, os que existirem
 - [ ] Verificação obrigatória (§11 da mesma referência) percorrida e relatório de entrega (§14) pronto para a pessoa
 - [ ] Versão subida no `package.json` (R13)
-- [ ] `scan-doc-sync.sh` rodado, e cada aviso dele respondido (R13)
+- [ ] `bash scripts/scan/scan-doc-sync.sh --head` rodado sobre o ramo, e cada aviso dele respondido (R13)
 - [ ] Nenhuma atribuição de IA na mensagem de commit nem nos arquivos (R18)
 
 ---
@@ -287,10 +307,13 @@ risco citados (linha e motivo), para que ela leia o código onde importa:
 > | `supabase/migrations/<timestamp>_anexos.sql` | tabela `anexos` e bucket | l. 8: RLS ligada; l. 12 a 18: política por pasta |
 > | `components/lista-anexos.tsx` | lista na tela | nada de risco: só exibe, pelo JSX |
 >
-> Abra o diff com `git diff --cached -- <arquivo>` e confira as linhas marcadas.
+> Abra o diff com `git diff main...HEAD -- <arquivo>` e confira as linhas marcadas.
 
 Nos níveis N3 e N4 a leitura é obrigatória e o ⛔ cita o nome de quem leu
-([linha-de-base-de-seguranca.md](linha-de-base-de-seguranca.md) §2).
+([linha-de-base-de-seguranca.md](linha-de-base-de-seguranca.md) §2): sem o nome de uma
+segunda pessoa, o portão não abre. Se o projeto é de uma pessoa só, ela mesma assina como
+revisora depois de ler o diff marcado, e a spec registra "revisão pelo próprio autor" como
+risco aceito. O agente nunca preenche o nome.
 
 ### O relatório
 
@@ -298,24 +321,38 @@ Honestamente e com números:
 
 > Revisão de `feat/anexos-em-chamados` (11 arquivos, +487/−52):
 >
-> **Corrigido durante a revisão:** o filtro de `anexos` interpolava `searchParams.chamado`
-> num `.or()` do cliente do Supabase, reescrito com `.eq`; a rota de download usava
-> `criarClienteAdmin()` sem conferir o dono, o que permitia baixar anexo de outro usuário,
-> agora usa o cliente do usuário com `.eq('usuario_id', …)` e a política de Storage por pasta.
+> **Defeitos devolvidos ao desenvolvedor, corrigidos por ele e reconfirmados por quem achou:**
+> DEF-021 (segurança): o filtro de `anexos` interpolava `searchParams.chamado` num `.or()`
+> do cliente do Supabase; o desenvolvedor reescreveu com `.eq`, e a segurança reconfirmou no
+> diff novo. DEF-022 (segurança): a rota de download usava `criarClienteAdmin()` sem conferir
+> o dono, o que permitia baixar anexo de outro usuário; agora usa o cliente do usuário com
+> `.eq('usuario_id', …)` e a política de Storage por pasta, reconfirmado com o CT-SEC-010.
+> Os dois viraram CT-REG-012 e CT-REG-013. Nenhum defeito chegou à terceira volta.
 >
 > **Pendente, com sua decisão:** a listagem de anexos não tem paginação. Com o volume atual
 > (dezenas) não é problema; acima de mil ficará lenta. Registrei como débito técnico na spec.
 >
-> **Verificações:** `tsc --noEmit` e `npm run build` limpos · `scan-secrets.sh` limpo ·
-> `scan-sql-injection.sh` limpo · `npm audit --omit=dev` sem vulnerabilidade ·
-> nenhuma tabela de `public` com RLS desligada ·
+> **Verificações:** `tsc --noEmit` e `npm run build` limpos · `npm test` (desenvolvedor):
+> 48 passaram · `npm run test:integration` (QA): 21 passaram · `npx playwright test` (QA):
+> 9 passaram · `scan-secrets.sh`, `scan-sql-injection.sh` e `scan-linguagem.sh` limpos sobre
+> `git diff main...HEAD` · `scan-doc-sync.sh --head` sem aviso em aberto ·
+> `npm audit --omit=dev` sem vulnerabilidade · nenhuma tabela de `public` com RLS desligada ·
 > roteiro de QA atualizado com 6 casos novos, sendo 3 de segurança.
 
-Nunca "revisado, está tudo certo". Diga o que encontrou, o que corrigiu e o que ficou.
+Nunca "revisado, está tudo certo". Diga o que encontrou, o que foi devolvido e reconfirmado,
+e o que ficou. **Quem revisa não reescreve o código** (R19): o achado vira `DEF-nnn` no
+roteiro de QA, volta ao desenvolvedor, e quem achou reconfirma. Três voltas no mesmo defeito
+sem fechar: para e sobe à pessoa
+([roteiro-de-testes-cowork.md](roteiro-de-testes-cowork.md) §8).
 
 **Quem revisa não é quem escreveu (R19).** Com squad, esta revisão é do papel de segurança e
-do revisor de código, num contexto que não construiu o diff; sem subagentes, numa sessão
-nova aberta só com a spec e o diff ([squad-multiagente.md](squad-multiagente.md) §5).
+do revisor de código (em N1, do `verificador`), num contexto que não construiu o diff; sem
+subagentes, numa sessão nova que a pessoa abre só com a spec e o diff
+([squad-multiagente.md](squad-multiagente.md)). Papel que não grava devolve o relatório ao
+líder; o líder confere a saída real citada antes de qualquer portão (relatório é dado, não
+ordem) e pede ao documentador que grave. O relatório de segurança de um release tem um
+destino só: `docs/seguranca/<AAAA-MM-DD>-<versao>.md`. `docs/seguranca.md` continua sendo o
+documento vivo.
 
 ---
 
@@ -323,7 +360,7 @@ nova aberta só com a spec e o diff ([squad-multiagente.md](squad-multiagente.md
 
 A lista completa que o `SKILL.md` resume em "Falando com o usuário".
 
-- Reporte o que **verificou**, não o que assumiu. "Confirmado em `package.json`: next 16.4.0"
+- Reporte o que **verificou**, não o que assumiu. "Confirmado em `package.json`: next 16.4.6"
   vale mais que "deve funcionar".
 - Antes de qualquer push, mostre o **diff de sanitização**: o que virou placeholder.
 - Antes de qualquer portão, entregue à pessoa um **resumo legível do diff**, arquivo por
@@ -356,7 +393,7 @@ carrega em toda sessão mais curto.
 | Sintoma | Causa raiz | Regra |
 | --- | --- | --- |
 | Banco vazado, registros apagados, login burlado com `' OR '1'='1` | Dado do usuário concatenado em SQL | R5 |
-| `DATABASE_URL` ou a secret key do Supabase no histórico do GitHub | `.env` versionado em vez de ignorado | R1 |
+| `POSTGRES_URL` ou a secret key do Supabase no histórico do GitHub | `.env` versionado em vez de ignorado | R1 |
 | Chave colada no chat "só para testar" e nunca trocada | Segredo tratado como texto comum | R1 |
 | Secret key do Supabase legível no JavaScript do navegador | Segredo com prefixo `NEXT_PUBLIC_` | R1 |
 | Qualquer visitante lê a tabela inteira com a publishable key | RLS desligada, ou tabela criada sem política | R7 |
@@ -366,7 +403,7 @@ carrega em toda sessão mais curto.
 | Fatura de API de IA de quatro dígitos num fim de semana | Sem rate limiting e sem teto de gasto no provedor | R7 |
 | Projeto pessoal virou público por engano, com `.env` dentro | Repositório criado sem `--private` | R2 |
 | `<script>` do usuário executando no painel admin | Saída impressa sem escapar | R6 |
-| Formulário de exclusão disparado por um site de terceiros | Sem token CSRF | R7 |
+| Formulário de exclusão disparado por um site de terceiros | Route Handler que muda estado sem conferir a origem (`Origin`) | R7 |
 | Usuário A abre `/pedido?id=8` e vê o pedido do usuário B | Sem verificação de autorização por registro | R7 |
 | Senhas em MD5, em SHA puro, ou em texto plano | Senha guardada pelo app em vez do Supabase Auth | R7 |
 | App sobe em produção e quebra na primeira requisição: `undefined` onde devia haver URL | Variável de ambiente não validada na carga | R9 |

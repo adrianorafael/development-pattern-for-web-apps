@@ -32,12 +32,12 @@ escreva.
 | --- | --- | --- |
 | `O prazo é curto — três dias.` | `O prazo é curto: três dias.` | O segundo trecho explica o primeiro |
 | `Ele confirmou — depois desistiu.` | `Ele confirmou, depois desistiu.` | Encadeamento simples |
-| `A conta, — que estava ativa — foi encerrada.` | `A conta, que estava ativa, foi encerrada.` | Aposto: vírgulas bastam |
+| `A conta — que estava ativa — foi encerrada.` | `A conta, que estava ativa, foi encerrada.` | Aposto: vírgulas bastam |
 | `A conta (ativa desde 2020) — foi encerrada.` | `A conta (ativa desde 2020) foi encerrada.` | Aposto longo: parênteses |
 | `Tente de novo — se persistir, fale conosco.` | `Tente de novo. Se persistir, fale conosco.` | Duas ideias: dois períodos |
 | `Status — Aberto` | `Status: Aberto` | Rótulo e valor |
 | `Total — R$ 0,00` | `Total: R$ 0,00` ou `Total` acima de `R$ 0,00` | Tabela ou ficha |
-| `| valor | — |` | `| valor | não se aplica |` | Célula vazia de tabela |
+| `\| valor \| — \|` | `\| valor \| não se aplica \|` | Célula vazia de tabela |
 | `Enviar — cancelar` | `Enviar` e `Cancelar` como dois botões | Nunca junte ações numa frase |
 
 O hífen (`-`) continua normal em palavras compostas (`bem-vindo`, `pré-pago`) e em intervalos
@@ -62,8 +62,10 @@ Nenhum deles é errado isoladamente. Juntos, viram carimbo.
 Verificação mecânica antes de todo commit:
 
 ```bash
-bash skills/development-pattern-for-web-apps/assets/scripts/scan-linguagem.sh
+bash scripts/scan/scan-linguagem.sh
 ```
+
+Os scanners são copiados da skill para `scripts/scan/` do app na Fase 0.
 
 ---
 
@@ -95,7 +97,7 @@ quem lê.
 3. **Extraia as cinco dimensões** da tabela abaixo.
 4. **Confirme com quem conhece o domínio**, se houver alguém. Uma frase de quem atende o
    cliente vale mais que uma hora de leitura.
-5. **Registre em `specs/<slug>.md`**, na seção de linguagem, com as fontes lidas e a data (R4).
+5. **Registre em `specs/<nnnn>-<slug>.md`**, na seção de linguagem, com as fontes lidas e a data (R4).
 
 ### As cinco dimensões a extrair de qualquer domínio
 
@@ -135,6 +137,7 @@ memória: *"não consegui abrir produtos do domínio; a linguagem abaixo é uma 
 a revisar com quem conhece o setor."*
 → [protocolo-de-verificacao.md](protocolo-de-verificacao.md)
 
+---
 
 ## 3. Microcopy: os lugares onde o texto decide
 
@@ -192,7 +195,7 @@ para o log (R7). O usuário recebe a frase; o suporte recebe o identificador:
 
 `Celular` funciona melhor que `Telefone móvel`. `CPF` nunca vira `Documento`. E o rótulo fica
 **acima** do campo, nunca só no `placeholder`, que some quando a pessoa digita.
-→ [entrada-e-saida-seguras.md](entrada-e-saida-seguras.md)
+→ [interface-usavel-e-acessivel.md](interface-usavel-e-acessivel.md) §4
 
 ---
 
@@ -237,7 +240,7 @@ abaixo, o justificado quebra. Use `max-w-prose` ou equivalente.
 ## 5. Checklist
 
 - [ ] Zero travessão (`—`) e zero meia-risca (`–`) em texto visível ao usuário
-- [ ] `scan-linguagem.sh` limpo
+- [ ] `bash scripts/scan/scan-linguagem.sh` limpo
 - [ ] Nenhuma das muletas da tabela de vícios
 - [ ] Domínio pesquisado, com as fontes registradas na spec (R3, R4)
 - [ ] Vocabulário canônico do setor respeitado e usado com consistência

@@ -14,7 +14,8 @@ As vinte e uma regras que ele define valem também para este repositório.
 - **R17: nada de travessão.** Este repositório segue a própria regra. Os únicos travessões
   que restam estão em `references/linguagem-e-texto-da-interface.md`, dentro de crases, onde
   o caractere é citado para poder ser proibido, e no próprio `scan-linguagem.sh`, que precisa
-  contê-lo para procurá-lo. Os dois estão em `.linguagemscanignore`. Ao escrever qualquer
+  contê-lo para procurá-lo. O scanner está em `.linguagemscanignore`; a referência passa
+  porque a varredura ignora o que está entre crases em Markdown. Ao escrever qualquer
   texto novo aqui, use dois-pontos, vírgula, parênteses ou ponto.
 
 - **R1: nenhum segredo, nenhum dado real.** Todo exemplo usa placeholder obviamente falso e
@@ -61,7 +62,18 @@ As vinte e uma regras que ele define valem também para este repositório.
   depender dele: precisa funcionar como instrução para quem troca de papel numa sessão
   sequencial. Campo novo no cabeçalho só depois de conferido na documentação de subagentes
   (R4), e nunca `permissionMode`, `hooks` ou `mcpServers`, que subagente de plugin ignora.
-  Papel novo entra em `.claude-plugin/plugin.json` → `agents` no mesmo commit.
+  Nenhum papel usa a lista `tools` (perderia skills, MCP e busca): a restrição é sempre por
+  `disallowedTools`. A descrição de cada papel tem até 200 caracteres, porque entra em toda
+  sessão com o plugin ligado. Papel novo entra em `.claude-plugin/plugin.json` → `agents` no
+  mesmo commit. `bash tests/consistencia.sh` confere tudo isso.
+
+- **Comando de CLI é fotografia com prazo curto.** O CLI do Supabase mudou o alvo padrão de
+  remoto para local na 3.0 (2026-11-02), e a skill ficou ensinando o comando errado até a
+  2.3.0. Antes de publicar uma versão, rode `npm view supabase version` e
+  `npm view vercel version`; se a versão maior mudou, instale os dois numa pasta temporária
+  e releia o `--help` de cada comando que a skill usa. Scanner de app é citado sempre como
+  `bash scripts/scan/<scanner>.sh` (a Fase 0 copia os quatro para lá); o caminho
+  `skills/development-pattern-for-web-apps/assets/scripts/` só vale dentro deste repositório.
 
 - **R18: nenhum commit deste repositório credita uma ferramenta de IA.** Nada de
   `Co-Authored-By`, "Generated with", link de sessão ou "Assisted-By" em mensagem de commit,
@@ -92,14 +104,17 @@ skills/development-pattern-for-web-apps/
 ├── SKILL.md              # as 21 regras (uma linha cada), o pipeline de 8 fases com donos, o roteamento
 ├── references/           # 23 documentos, carregados sob demanda
 └── assets/
-    ├── agents/           # 8 papéis do squad (R19), publicados pelo plugin
+    ├── agents/           # 9 definições: oito papéis do squad e o verificador de N1 (R19)
     ├── templates/        # 29 arquivos prontos para copiar em um projeto
     └── scripts/          # scan-secrets.sh, scan-sql-injection.sh,
                           #   scan-linguagem.sh, scan-doc-sync.sh
 docs/                     # página do GitHub Pages: index.html + tailwind.css (compilado)
 tailwind.input.css        # fonte do CSS da página; compile com npm run build:css
 specs/                    # a spec desta própria skill (R3 aplicada a ela mesma)
-.github/workflows/        # publica docs/ no ramo gh-pages, gerado
+tests/                    # scanners.sh (scanners e hooks contra exemplos bons e ruins)
+                          #   e consistencia.sh (contagens, versão, orçamento, papéis, links)
+.github/workflows/        # pages.yml publica docs/ no ramo gh-pages; verificar.yml roda
+                          #   tests/ e os scanners a cada push e pull request
 .claude-plugin/           # manifestos de plugin e marketplace do Claude Code
 ```
 
@@ -175,6 +190,10 @@ teste os quatro casos: claro em 1440 px, escuro em 1440 px, claro em 375 px, esc
 Não há build. Antes do push:
 
 ```bash
+# os dois testes da skill: scanners e hooks contra exemplos, e a consistência dos números
+bash tests/scanners.sh
+bash tests/consistencia.sh
+
 # scanners limpos
 bash skills/development-pattern-for-web-apps/assets/scripts/scan-secrets.sh
 bash skills/development-pattern-for-web-apps/assets/scripts/scan-sql-injection.sh
@@ -201,13 +220,14 @@ npm run build:css
 # claro 1440 · escuro 1440 · claro 375 · escuro 375: nenhum deve ter rolagem horizontal
 ```
 
-Conferência de consistência: estes números aparecem em vários lugares e desalinham fácil:
+Conferência de consistência: estes números aparecem em vários lugares e desalinham fácil.
+O `tests/consistencia.sh` confere todos; os comandos abaixo são a versão manual:
 
 ```bash
 grep -c '^| \*\*R' skills/development-pattern-for-web-apps/SKILL.md    # 21 regras
 ls skills/development-pattern-for-web-apps/references/*.md | wc -l      # 23 referências
 ls skills/development-pattern-for-web-apps/assets/templates/* | wc -l   # 29 templates
-ls skills/development-pattern-for-web-apps/assets/agents/*.md | wc -l   # 8 papéis
+ls skills/development-pattern-for-web-apps/assets/agents/*.md | wc -l   # 9 definições de agente
 ls skills/development-pattern-for-web-apps/assets/scripts/*.sh | wc -l  # 4 scanners
 grep -rn "dezoito regras\|dezessete\|dezesseis\|quinze" README.md AGENTS.md docs/index.html skills/**/SKILL.md
 ```

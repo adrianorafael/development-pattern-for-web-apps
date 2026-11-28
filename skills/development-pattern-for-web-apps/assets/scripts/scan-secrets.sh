@@ -6,12 +6,13 @@
 #
 # USO
 #   bash scan-secrets.sh                  # varre a árvore de trabalho (respeita .gitignore)
-#   bash scan-secrets.sh caminho/arquivo  # varre caminhos específicos
+#   bash scan-secrets.sh arquivo pasta/   # arquivos ou pastas específicos
 #   git diff --cached | bash scan-secrets.sh --stdin    # varre o conteúdo STAGED
 #
 # SAÍDA
 #   0  limpo
 #   1  achados, NÃO FAÇA COMMIT
+#   2  caminho passado como argumento não existe
 #
 # FALSO POSITIVO
 #   Acrescente o marcador  scan-secrets:allow  como comentário na linha ou na linha
@@ -126,9 +127,29 @@ echo "🔍 Procurando segredos e dados sensíveis…"
 echo
 
 if [ "${1:-}" = "--stdin" ]; then
-  tmp="$(mktemp)"; cat > "$tmp"; varrer_buffer "$tmp" "(diff staged)"; rm -f "$tmp"
+  tmp="$(mktemp)"; cat > "$tmp"
+  # Num diff, a linha que começa com "-" está SAINDO do repositório. Acusá-la bloquearia
+  # justamente o commit que remove um segredo. Ela vira linha vazia (a numeração se mantém).
+  if grep -qE '^(diff --git |@@ )' "$tmp"; then
+    limpo="$(mktemp)"
+    awk '/^-/ { print ""; next } { print }' "$tmp" > "$limpo"
+    mv "$limpo" "$tmp"
+  fi
+  varrer_buffer "$tmp" "(diff staged)"; rm -f "$tmp"
 elif [ "$#" -gt 0 ]; then
-  for f in "$@"; do varrer_arquivo "$f"; done
+  # Cada argumento é um arquivo ou uma pasta. Pasta é varrida por dentro; caminho que não
+  # existe é erro (antes, uma pasta passava em silêncio e o resultado saía "limpo").
+  for alvo in "$@"; do
+    if [ -d "$alvo" ]; then
+      while IFS= read -r f; do varrer_arquivo "$f"; done \
+        < <(find "$alvo" -type f -not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/.next/*')
+    elif [ -f "$alvo" ]; then
+      varrer_arquivo "$alvo"
+    else
+      echo "${RED}Caminho não encontrado: $alvo${NC}" >&2
+      exit 2
+    fi
+  done
 elif git rev-parse --git-dir >/dev/null 2>&1; then
   while IFS= read -r f; do varrer_arquivo "$f"; done \
     < <(git ls-files --cached --others --exclude-standard)

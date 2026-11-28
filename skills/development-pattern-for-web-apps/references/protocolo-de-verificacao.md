@@ -12,35 +12,13 @@ um desses erros parece código correto até o momento em que não é.
 
 ## 0. Antialucinação: os cinco movimentos
 
-**1. Verifique, não lembre.** Antes de criar `middleware.ts`, confirme a versão do Next:
-no 16 a convenção virou `proxy.ts`. Antes de escrever uma classe do Tailwind, confirme que
-ela existe na versão instalada. Tailwind v3 e v4 diferem.
+Uma linha por movimento. O como está na seção indicada.
 
-```bash
-node -v && npm ls next react tailwindcss           # versões realmente instaladas
-grep -E '"(next|tailwindcss|zod)"' package.json    # o que o projeto declara
-ls node_modules/next/dist/                          # a API que existe neste projeto
-npm view next version                               # a mais recente, para comparar
-```
-
-**2. Diga "não sei" em voz alta.** Se a documentação está inacessível e o pacote não está
-instalado, a saída honesta é: *"não consigo verificar `X`, instale o pacote ou me passe a
-página da doc, e eu verifico."* Uma prop inventada que falha em silêncio é pior que uma
-pergunta.
-
-**3. Cite o que leu.** Cada spec carrega um registro de evidências: URL ou caminho de
-arquivo, e a linha que ele justifica. Afirmação sem fonte no registro não entra na spec.
-
-**4. Confira o pacote antes de instalá-lo.** A IA sugere nomes de pacote com a mesma
-confiança com que sugere props, e há quem registre os nomes que ela costuma inventar. Antes
-de todo `npm install`: o nome bate com a documentação oficial? `npm view <pacote> repository
-maintainers time` mostra repositório, mantenedores e histórico plausíveis?
-→ §2, "Antes de instalar um pacote"
-
-**5. Prefira a menor API confirmada.** Entre duas formas plausíveis, use a que o código
-instalado prova, mesmo que a outra pareça mais elegante.
-
----
+1. **Verifique, não lembre.** A versão instalada decide, não a memória. → §1 e §2
+2. **Diga "não sei" em voz alta.** Sem pacote instalado e sem doc à mão, peça o que falta em vez de inventar. → §4
+3. **Cite o que leu.** Afirmação sem linha no registro de evidências não entra na spec. → §3
+4. **Confira o pacote antes de instalá-lo.** Nome, repositório, mantenedores e idade, com um comando só. → §2, "Antes de instalar um pacote"
+5. **Prefira a menor API confirmada.** Entre duas formas plausíveis, a que o código instalado prova. → §6
 
 ---
 
@@ -122,7 +100,7 @@ npx vercel inspect --help                      # as opções de um subcomando
 
 ```bash
 npx supabase --version                                            # o CLI que o projeto usa
-npx supabase migration list                                       # local x remoto, lado a lado
+npx supabase migration list --remote                              # histórico do projeto vinculado (Development)
 psql "$POSTGRES_URL" -c "SELECT version();"                       # versão real do servidor
 psql "$POSTGRES_URL" -c "\d public.chamados"                      # o schema real, não o da spec
 psql "$POSTGRES_URL" -c "SELECT version, name FROM supabase_migrations.schema_migrations ORDER BY version DESC LIMIT 5;"
@@ -132,6 +110,12 @@ npm ls @supabase/supabase-js @supabase/ssr
 `POSTGRES_URL` vem de `vercel env pull .env.local` (a integração do Supabase pelo Marketplace
 da Vercel cria a variável), nunca colada no terminal nem no chat (R1). Rode contra o banco
 local (`npx supabase start`) ou um branch de preview do Supabase, não o de produção.
+
+No CLI do Supabase 3.x, `migration list`, `db push`, `db dump` e `db reset` agem no banco
+**local** por padrão; `--remote` aponta para o projeto vinculado, e `--remote=<ref>` para
+outro (conferido com `--help` em `supabase` 3.4.0, 2026-11-28). No CLI 2.x o padrão era o
+projeto vinculado e a flag era `--linked`, hoje depreciada: confira `npx supabase --version`
+antes de copiar um comando de um tutorial.
 
 ### Antes de instalar um pacote
 
@@ -159,7 +143,8 @@ npm view <pacote> license version
 ```
 
 (Flags conferidas com `npm view zod repository.url maintainers time.modified dist-tags`,
-npm 11, 2026-10-10.)
+npm 11, 2026-10-10.) Esta é a **única** forma do comando nesta skill: os campos vão
+nomeados, para a saída caber numa tela.
 
 | Sinal | O que fazer |
 | --- | --- |
@@ -186,7 +171,8 @@ segurança das dependências: Dependabot, em
 
 ## 3. O registro de evidências
 
-Toda spec carrega uma tabela assim. Uma afirmação sem linha aqui não entra na spec:
+Toda spec (`specs/<nnnn>-<slug>.md`) carrega uma tabela assim. Uma afirmação sem linha aqui
+não entra na spec:
 
 | Afirmação | Fonte | Verificado |
 | --- | --- | --- |
@@ -195,12 +181,14 @@ Toda spec carrega uma tabela assim. Uma afirmação sem linha aqui não entra na
 | `typescript.ignoreBuildErrors` existe; `eslint` não existe no `NextConfig` | `node_modules/next/dist/server/config-shared.d.ts` | ✅ 2026-10-10 |
 | Tailwind v4 neste projeto | `package.json` → `"tailwindcss": "^4.3.3"` | ✅ 2026-10-10 |
 | Server Actions exigem `'use server'` no topo | nextjs.org/docs/app/api-reference/directives/use-server | ✅ 2026-10-10 |
-| `vercel inspect --logs` imprime o log de build | `vercel inspect --help` (CLI 63.1.2) | ✅ 2026-10-10 |
+| `vercel inspect <url> --logs` imprime o log de build | `vercel inspect --help` (CLI 68.0.0) | ✅ 2026-11-28 |
 | `@vercel/postgres` está depreciado | `npm view @vercel/postgres deprecated` | ✅ 2026-10-10 |
-| `supabase migration list` e `supabase db push` existem | `npx supabase migration --help`, `npx supabase db --help` (CLI 2.120.0) | ✅ 2026-10-10 |
+| `supabase migration list` e `supabase db push` agem no banco local por padrão; `--remote` aponta para o projeto vinculado | `npx supabase migration list --help`, `npx supabase db push --help` (CLI 3.4.0) | ✅ 2026-11-28 |
 
 Data importa: a documentação muda. Uma evidência de três meses atrás merece nova checagem
-quando o comportamento surpreende.
+quando o comportamento surpreende. A tabela acima mostra isso: as linhas de 2026-10-10 valem
+para as versões escritas nelas (`next@16.4.0`, `tailwindcss` 4.3.3), e as duas dos CLIs foram
+refeitas em 2026-11-28 porque o comportamento mudou de uma versão maior para outra.
 
 ---
 
@@ -214,7 +202,8 @@ Quando o pacote não está instalado e a documentação está inacessível, a sa
 > com `npm pack next@<versão>` numa pasta temporária e confiro sem instalar. Enquanto isso,
 > o envio de e-mail continua dentro da requisição, sem depender dessa função.
 
-Isso é mais útil que uma chamada plausível que falha em produção às duas da manhã.
+Isso é mais útil que uma chamada plausível que falha em produção às duas da manhã. Uma prop
+inventada que falha em silêncio é pior que uma pergunta.
 
 ---
 
@@ -242,8 +231,11 @@ Isso é mais útil que uma chamada plausível que falha em produção às duas d
 
 ## 6. Quando duas formas parecem plausíveis
 
-Use a que o código instalado prova, mesmo que a outra pareça mais elegante. E registre a
-escolha:
+Use a que o código instalado prova, mesmo que a outra pareça mais elegante. Vale para o
+nome de um arquivo de convenção tanto quanto para uma prop: antes de criar `proxy.ts` ou
+`middleware.ts`, confirme a versão do Next (`npm ls next`). No 16 a convenção é `proxy.ts`,
+e `middleware.ts` está depreciado; no 15 a convenção ainda é `middleware.ts`, e um `proxy.ts`
+criado ali nunca é chamado. E registre a escolha:
 
 ```
 Considerei `proxy.ts` para canonicalizar a caixa das URLs. O `package.json` declara

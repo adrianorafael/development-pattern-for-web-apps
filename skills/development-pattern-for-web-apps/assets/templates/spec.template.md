@@ -1,6 +1,6 @@
 # Spec: <Nome da funcionalidade>
 
-> Modelo de `specs/<nnnn>-<slug>.md`.
+> Modelo de `specs/<nnnn>-<slug>.md` (quatro dígitos e o slug: `specs/0003-anexos-em-chamados.md`).
 > Parte de "Development Pattern for Web Apps": regra R3.
 > Uma a três páginas. Se estiver ficando maior, quebre em duas specs.
 > Escreva ANTES de qualquer linha de implementação, e **pare para aprovação**.
@@ -9,11 +9,12 @@
 | --- | --- |
 | **Spec** | `0003-anexos-em-chamados` |
 | **Status** | 🟡 aguardando aprovação · 🟢 aprovada · 🔵 implementada · ⚪ descartada |
-| **Autor** | <você> · assistida por agente |
+| **Autor** | <você> |
 | **Data** | 2026-09-05 |
 | **Versão alvo** | 1.3.0 |
 | **Stack** | Next.js 16 + Tailwind 4 + Supabase (Postgres, Auth, Storage), na Vercel |
-| **Nível de segurança** | N1 · **N2** · N3 · N4: ver R7 |
+| **Nível de segurança** | N1 · **N2** · N3 · N4: ver R7. Decidido na Fase 0 e confirmado aqui |
+| **Squad (R19)** | `<N1: líder + verificador / N2: líder + desenvolvedor, QA e segurança / N3, N4: os oito papéis, mais o revisor humano>` |
 
 ---
 
@@ -51,6 +52,11 @@ Numerados, verificáveis, na voz do usuário. Cada um vira ao menos um caso de t
 - A listagem de anexos não acrescenta consulta por linha (sem N+1).
 - Funciona em Chrome, Firefox e Safari, e em telas de 375 px.
 - Navegação completa por teclado; rótulos associados a todos os campos.
+- **Acessibilidade (R21):** WCAG 2.2 nível AA nas telas da seção 6 (casos CT-UI-003 a
+  CT-UI-006 e CT-UI-013 a CT-UI-017 do roteiro).
+- **Orçamento de desempenho (R21):** LCP até 2,5 s, CLS até 0,1 e INP até 200 ms no
+  celular. LCP e CLS são medidos em laboratório no preview (CT-UI-018); INP e o percentil
+  75 só depois do deploy, com visitas reais, no Speed Insights.
 
 ## 5. Modelo de dados
 
@@ -99,6 +105,10 @@ URLs conforme R15: português, kebab-case, sem extensão, sem estrutura de pasta
 **Rotas renomeadas nesta versão:** nenhuma.
 *(Quando houver: `/antiga` → 301 → `/nova`, e a entrada correspondente no CHANGELOG.)*
 
+**Quem desenhou e quem revisou as telas (R21):** desenho de `<designer de UX / líder>`, na
+Fase 2, com os quatro estados e a ação principal de cada tela; revisão de
+`<designer de UX / verificador>`, na Fase 4, olhando a tela renderizada em `npm run dev`.
+
 **Estados de cada tela**: os quatro, sempre:
 
 | Tela | Carregando | Vazio | Erro | Sucesso |
@@ -120,8 +130,11 @@ URLs conforme R15: português, kebab-case, sem extensão, sem estrutura de pasta
 | **Quem lê** | `<cliente final / colaborador interno / técnico / gestor>` |
 | **Domínio** | `<banco / ITSM / saúde / e-commerce / governo / interno>` |
 | **Tom** | `<formal / neutro / próximo>` |
-| **Vocabulário canônico** | `<os termos do setor que serão usados, e os que não serão>` |
-| **Fontes consultadas** | `<3 a 5 produtos reais do domínio, com o que foi observado>` |
+| **Vocabulário canônico** | `<os termos do setor que serão usados, e os pares que o setor separa>` |
+| **O que nunca se diz** | `<a frase que o setor evita, e por quê>` |
+| **O que sempre se diz** | `<a informação cuja ausência gera contato com o suporte>` |
+| **Estado emocional de quem lê** | `<tranquilo / com pressa / com medo / com o trabalho parado>` |
+| **Fontes consultadas** | `<3 a 5 produtos reais do domínio, com o que foi observado, e a data da leitura>` |
 
 Sem travessão em nenhum texto de interface. Corpo de texto justificado com hifenização.
 
@@ -139,7 +152,7 @@ Sem travessão em nenhum texto de interface. Corpo de texto justificado com hife
 | **Novos segredos** | Nenhum: o Storage usa a URL e as chaves do Supabase que o app já tem. A secret key continua só no servidor |
 | **Dado pessoal novo** | O conteúdo dos anexos pode conter: ver a seção 8b |
 | **OWASP Top 10 (N2 ou acima)** | `<A01:2025 Broken Access Control: RLS + dono no servidor (CT-SEC-020, CT-SEC-031..033) · A05:2025 Injection: nome do arquivo nunca vira caminho · ... · categoria que não se aplica, com o porquê>` |
-| **Revisor humano (N3 ou acima)** | `<NOME-DO-REVISOR>`, `<DATA>`: leu todo o código de autenticação, pagamento, webhook e dado sensível desta spec. Sem nome, o ⛔ da Fase 6 não abre |
+| **Revisor humano (N3 ou acima)** | `<NOME-DO-REVISOR>`, `<DATA>`: leu todo o código de autenticação, pagamento, webhook e dado sensível desta spec. Sem o nome de uma segunda pessoa, o ⛔ da Fase 6 não abre. Projeto de uma pessoa só: ela mesma assina depois de ler o diff marcado, e esta linha registra "revisão pelo próprio autor" como risco aceito. O agente nunca preenche o nome |
 
 ## 8b. Dados pessoais
 
@@ -175,26 +188,35 @@ RF-004 (negativo)
 
 ## 10. Casos de teste
 
-Alimentam `qa/roteiro-de-testes.md` (R11).
+Alimentam `qa/roteiro-de-testes.md` (R11). Cada caso tem dono (R19, R20): o desenvolvedor
+escreve o teste unitário junto com o código; o QA escreve os de integração, os de ponta a
+ponta e o roteiro, a partir desta spec, sem ter escrito o código.
 
-| Caso | Cobre | Tipo |
-| --- | --- | --- |
-| CT-030 | RF-001 caminho feliz | Funcional |
-| CT-031 | RF-002 arquivo de 6 MB recusado | Funcional |
-| CT-032 | RF-002 arquivo .exe recusado | Funcional |
-| CT-033 | RF-001 sexto anexo recusado | Fronteira |
-| CT-034 | RF-003 estado vazio | Interface |
-| CT-035 | RF-005 remoção apaga registro e arquivo | Integração |
-| CT-SEC-020 | RF-004 anexo de outro usuário → 404 | Segurança (IDOR) |
-| CT-SEC-021 | `teste.html` renomeado para `.jpg` é recusado | Segurança |
-| CT-SEC-022 | A URL assinada expira em 60 s; depois disso, recusada | Segurança |
-| CT-SEC-023 | Nome com `<script>` é exibido escapado | Segurança (XSS) |
-| CT-SEC-024 | `/anexos/..%2F..%2F.env.local` → 404 | Segurança (traversal) |
-| CT-UI-020 | `/chamados/8/` e `/Chamados/8` → 308 para a forma canônica | Rotas |
-| CT-UI-021 | `/anexos/abc` (id não numérico) → 404, sem erro 500 | Rotas |
-| CT-SEC-033 | URL pública de arquivo do bucket privado não abre; URL assinada expirada é recusada | Segurança (Storage) |
-| CT-SEC-031 | `anexos` pela API REST, com a publishable key e sem login: nenhuma linha | Segurança (RLS) |
-| CT-MIG-010 | Com a migração `20260905120000` aplicada, o deploy da 1.2.1 passa na fumaça | Migração (R10) |
+| Caso | Cobre | Tipo | Quem escreve |
+| --- | --- | --- | --- |
+| `tests/unit/anexos.test.ts` | RF-002: a função que valida tipo e tamanho aceita PDF de 5 MB e recusa 5 MB + 1 byte e `.exe` | Unitário (`npm test`) | Desenvolvedor |
+| `tests/unit/anexos.test.ts` | RF-001: a regra do limite recusa o sexto anexo | Unitário (`npm test`) | Desenvolvedor |
+| CT-030 | RF-001 caminho feliz | Funcional | QA |
+| CT-031 | RF-002 arquivo de 6 MB recusado | Funcional | QA |
+| CT-032 | RF-002 arquivo .exe recusado | Funcional | QA |
+| CT-033 | RF-001 sexto anexo recusado | Fronteira | QA |
+| CT-034 | RF-003 estado vazio | Interface | QA |
+| CT-035 | RF-005 remoção apaga registro e arquivo | Integração (`npm run test:integration`) | QA |
+| `tests/integration/anexos-rls.test.ts` | RF-004 e RF-006: com o token de A, nenhuma linha de `anexos` de B; com o de admin, todas | Integração, RLS (`npm run test:integration`) | QA; a segurança lê o resultado |
+| CT-SEC-020 | RF-004 anexo de outro usuário → 404 | Segurança (IDOR) | QA |
+| CT-SEC-021 | `teste.html` renomeado para `.jpg` é recusado | Segurança | QA |
+| CT-SEC-022 | A URL assinada expira em 60 s; depois disso, recusada | Segurança | QA |
+| CT-SEC-023 | Nome com `<script>` é exibido escapado | Segurança (XSS) | QA |
+| CT-SEC-024 | `/anexos/..%2F..%2F.env.local` → 404 | Segurança (traversal) | QA |
+| CT-UI-023 | `/chamados/8/` e `/Chamados/8` → 308 para a forma canônica | Rotas | QA |
+| CT-UI-026 | `/anexos/abc` (id não numérico) → 404, sem erro 500 | Rotas | QA |
+| CT-SEC-033 | URL pública de arquivo do bucket privado não abre; URL assinada expirada é recusada | Segurança (Storage) | QA |
+| CT-SEC-031 | `anexos` pela API REST, com a publishable key e sem login: nenhuma linha | Segurança (RLS) | QA |
+| CT-MIG-010 | Com a migração `20260905120000` aplicada, o deploy da 1.2.1 passa na fumaça | Migração (R10) | QA |
+
+Os números `CT-SEC-020` a `CT-SEC-024` são os desta spec de exemplo; ao levar os casos para
+o roteiro do projeto, use a numeração livre de lá. `CT-UI-023`, `CT-UI-026`, `CT-SEC-031` e
+`CT-SEC-033` são os identificadores fixos do modelo de roteiro.
 
 ## 11. Impacto na documentação e no release
 
@@ -202,9 +224,16 @@ Alimentam `qa/roteiro-de-testes.md` (R11).
 - [ ] CHANGELOG: entrada em "Adicionado" + a migração
 - [ ] README: bucket `anexos` (privado) e seus limites na seção de armazenamento
 - [ ] Roteiro de QA: 16 casos novos, 7 deles de segurança
+- [ ] `docs/api.md`: o Route Handler `GET /anexos/[id]` e as actions `anexarArquivo` e `removerAnexo`
+- [ ] `docs/banco-de-dados.md`: a tabela `anexos`, o bucket, a matriz de acesso e a migração
+- [ ] `docs/manutencao.md`: "Última migração" do topo e onde mudar o limite de anexos
+- [ ] `docs/seguranca.md`: o bucket privado e a política de Storage
+- [ ] Comentários e TSDoc: toda exportação nova de `lib/` e das actions, e o comentário de
+      segurança na ordem de conferência do dono
 - [ ] Política de privacidade: cita os anexos (seção 8b)
-- [ ] Migração `20260905120000` aplicada com `supabase db push` antes da promoção, com o
-      backup do dia conferido (R10)
+- [ ] Migração `20260905120000` aplicada **antes** da promoção, com o backup conferido (R10):
+      `npx supabase db push --remote=SEU-PROJECT-REF-DE-PRODUCAO --dry-run` e depois sem
+      `--dry-run`, lendo e respondendo a confirmação do CLI
 
 ## 12. Evidências
 

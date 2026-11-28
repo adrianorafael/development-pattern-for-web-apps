@@ -11,7 +11,8 @@
  *      usuário logado, então a RLS (politicas-rls.sql.template) decide o que
  *      ele alcança, mesmo que um filtro daqui saia errado.
  *
- *   2. SQL DIRETO: `sql`, do driver `postgres` 3.4.9, com POSTGRES_URL (criada
+ *   2. SQL DIRETO: `sql`, do driver `postgres` 3.4.9 (fixe `"postgres": "^3.4.9"`: a 4.x existe e não foi
+ *      conferida aqui), com POSTGRES_URL (criada
  *      pela integração Supabase da Vercel). Para relatório, limite de taxa,
  *      transação. ATENÇÃO: conecta como o papel dono do banco, que NÃO passa
  *      pela RLS. A autorização tem de estar escrita na própria consulta.

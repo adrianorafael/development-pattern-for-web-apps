@@ -158,7 +158,8 @@ create or replace trigger trg_chamados_atualizado_em
 -- <usuario_id>/<chamado_id>/<uuid>.<ext>. Disco de função serverless é
 -- efêmero: arquivo nunca vai para o sistema de arquivos do deployment.
 -- Apagar o usuário apaga as linhas em cascata; os OBJETOS do Storage não
--- somem com elas: a exclusão de conta apaga a pasta do usuário no bucket.
+-- somem com elas: a exclusão de conta lê os caminhos desta tabela e apaga cada
+-- objeto do bucket ANTES de apagar o usuário (linha de base de segurança, §10).
 create table if not exists public.anexos (
   id            bigint      generated always as identity primary key,
   chamado_id    bigint      not null references public.chamados (id) on delete cascade,

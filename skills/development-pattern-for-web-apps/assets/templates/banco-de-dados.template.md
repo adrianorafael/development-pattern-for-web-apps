@@ -86,8 +86,8 @@ erDiagram
 
 **A cascata é a exclusão de conta da LGPD:** apagar o usuário no Auth
 (`auth.admin.deleteUser`) apaga o perfil e, por ele, os chamados e os anexos (as linhas).
-Os **objetos** do Storage não somem com as linhas: a exclusão de conta apaga a pasta do
-usuário no bucket antes (linha-de-base-de-seguranca.md §10).
+Os **objetos** do Storage não somem com as linhas: a exclusão de conta lê os caminhos na tabela
+`anexos` e apaga cada objeto do bucket antes (linha-de-base-de-seguranca.md §10).
 
 ## 3. Quem lê e quem altera cada dado
 

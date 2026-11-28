@@ -1,6 +1,7 @@
 /**
- * proxy.ts: renova a sessão do Supabase a cada requisição e manda quem não está
- * logado das rotas do painel para /entrar.
+ * proxy.ts: leva URL de página com maiúscula para a forma canônica (308), renova a
+ * sessão do Supabase a cada requisição e manda quem não está logado das rotas do
+ * painel para /entrar.
  *
  * Parte de "Development Pattern for Web Apps": regras R7 e R15.
  * Detalhes: references/linha-de-base-de-seguranca.md §5 e references/stack-nextjs-vercel.md
@@ -40,6 +41,16 @@
  *     last built." Uma resposta anterior não leva os cookies renovados, e o
  *     usuário cai deslogado na requisição seguinte.
  *
+ * Canonicalização de caixa (R15, references/rotas-e-urls.md §3, caso CT-UI-023):
+ *   `/Chamados` responde 308 para `/chamados`. Ela roda ANTES de criar o cliente do
+ *   Supabase: o redirecionamento não renova sessão nenhuma, então não há cookie a
+ *   levar junto, e a requisição seguinte, já em minúsculas, passa pela renovação.
+ *   Ficam de fora os caminhos em PREFIXOS_SEM_CANONICALIZACAO, os que trazem `%`
+ *   (valor codificado) e os que terminam em nome de arquivo: pôr em minúsculas um
+ *   token ou um nome de arquivo estraga o valor. O arquivo inteiro passa em
+ *   `tsc --strict --noEmit` contra next@16.4.6 e @supabase/ssr@0.12.7 (conferido em
+ *   2026-11-28).
+ *
  * Em Next 15 ou anterior este arquivo se chama middleware.ts e a função,
  * `middleware`; lá, um proxy.ts nunca é chamado e a sessão nunca é renovada.
  */
@@ -49,9 +60,35 @@ import { createServerClient } from '@supabase/ssr';
 import { env } from '@/lib/env';
 
 /** Prefixos de rota que exigem sessão. Mesmos nomes de pasta do app (R15). */
-const ROTAS_DO_PAINEL = ['/painel', '/admin'];
+const ROTAS_DO_PAINEL = ['/chamados', '/administracao']; // ajuste às rotas protegidas do app (R15)
 /** Para onde vai quem chega sem sessão a uma rota do painel. */
 const PAGINA_DE_ENTRADA = '/entrar';
+
+/**
+ * Prefixos que a canonicalização de caixa não toca, porque o caminho carrega um
+ * valor que diferencia maiúsculas de minúsculas. `/api/` é para máquina (R15).
+ * Rota deste app com token, código de convite ou identificador externo num
+ * segmento do caminho entra aqui, com a barra final: por exemplo `/convite/`.
+ */
+const PREFIXOS_SEM_CANONICALIZACAO = ['/api/'];
+
+/**
+ * Calcula a forma canônica (minúsculas) do caminho de uma página.
+ *
+ * @param caminho - O pathname da requisição, sem query string.
+ * @returns O caminho em minúsculas quando ele difere do recebido; null quando
+ *   não há o que redirecionar: já está em minúsculas, está sob um prefixo de
+ *   PREFIXOS_SEM_CANONICALIZACAO, traz `%` (valor codificado) ou termina em nome
+ *   de arquivo (último segmento com ponto, como `/robots.txt`).
+ */
+function caminhoCanonico(caminho: string): string | null {
+  if (PREFIXOS_SEM_CANONICALIZACAO.some((prefixo) => caminho.startsWith(prefixo))) return null;
+  if (caminho.includes('%')) return null;
+  const ultimoSegmento = caminho.slice(caminho.lastIndexOf('/') + 1);
+  if (ultimoSegmento.includes('.')) return null;
+  const minusculo = caminho.toLowerCase();
+  return minusculo === caminho ? null : minusculo;
+}
 
 /**
  * Diz se o caminho está debaixo de uma rota do painel. Compara segmento
@@ -65,14 +102,25 @@ function exigeSessao(caminho: string): boolean {
 }
 
 /**
- * Roda antes de cada rota do `matcher`: renova o token do Supabase e manda
- * para PAGINA_DE_ENTRADA quem chega sem sessão a uma rota do painel.
+ * Roda antes de cada rota do `matcher`: redireciona caminho com maiúscula para
+ * a forma canônica, renova o token do Supabase e manda para PAGINA_DE_ENTRADA
+ * quem chega sem sessão a uma rota do painel.
  *
  * @param request - A requisição que o Next entrega ao proxy.
- * @returns O redirecionamento para a página de entrada, ou a resposta montada
- *   pelo `setAll` com os cookies renovados. Nunca uma resposta nova sem eles.
+ * @returns O 308 para o caminho em minúsculas, o redirecionamento para a página
+ *   de entrada, ou a resposta montada pelo `setAll` com os cookies renovados.
+ *   Nunca uma resposta nova sem eles depois que o cliente do Supabase foi criado.
  */
 export async function proxy(request: NextRequest) {
+  // Antes de tudo, e antes do cliente do Supabase: `/Chamados` vira `/chamados`.
+  // 308 é permanente e preserva o método; a query string segue no clone da URL.
+  const canonico = caminhoCanonico(request.nextUrl.pathname);
+  if (canonico !== null) {
+    const destino = request.nextUrl.clone();
+    destino.pathname = canonico;
+    return NextResponse.redirect(destino, 308);
+  }
+
   let respostaSupabase = NextResponse.next({ request });
 
   // Um cliente novo por requisição: nunca em variável de módulo.

@@ -4,6 +4,8 @@
 > Parte de "Development Pattern for Web Apps": regra R11.
 > Escrito para ser **executado** por outro agente (Claude Cowork) ou por uma pessoa que
 > não participou do desenvolvimento e não pode fazer perguntas.
+> Com squad (R19), quem escreve e mantém este arquivo é o **QA** (em N1, o `verificador`):
+> gera na Fase 4, a partir da spec, e executa na Fase 5.
 
 ---
 
@@ -41,9 +43,19 @@
 
 | Papel | E-mail | Senha | Usar para |
 | --- | --- | --- | --- |
-| Usuário comum A | `usuario.a@example.com` | `<senha-de-teste-a>` | Fluxos do usuário |
-| Usuário comum B | `usuario.b@example.com` | `<senha-de-teste-b>` | Testes de isolamento (IDOR) |
-| Administrador | `admin@example.com` | `<senha-de-teste-admin>` | Painel administrativo |
+| Usuário comum A | `usuario.a@example.com` | O valor de `QA_SENHA_DE_TESTE` | Fluxos do usuário |
+| Usuário comum B | `usuario.b@example.com` | O valor de `QA_SENHA_DE_TESTE` (a mesma) | Testes de isolamento (IDOR) |
+| Administrador | `<o valor de ADMIN_EMAIL>` | O valor de `ADMIN_SENHA_INICIAL` até o primeiro login; depois, a senha escolhida na troca obrigatória | Painel administrativo |
+
+**De onde vêm os usuários e as senhas.** Os usuários A e B são criados por
+`npm run db:seed:exemplos` (`scripts/seed.ts --com-exemplos`), pela Auth Admin API, com a
+senha lida da variável `QA_SENHA_DE_TESTE` (mínimo de 12 caracteres). O administrador é
+criado pelo mesmo comando (e por `npm run db:seed`), com `ADMIN_EMAIL` e
+`ADMIN_SENHA_INICIAL`. As senhas **não são escritas neste arquivo** nem em
+`qa/dados-de-teste.md` (R1): ficam no `.env.local` de quem executa (stack local) ou no
+ambiente Preview da Vercel, e quem executa as lê de lá. O seed de exemplos **recusa rodar em
+produção** (`VERCEL_ENV=production`) e recusa rodar sem `QA_SENHA_DE_TESTE`: usuário de
+teste nunca existe no banco real.
 
 ### Estado inicial (seed determinístico)
 
@@ -51,17 +63,22 @@ Sempre os mesmos registros, os mesmos IDs, as mesmas datas.
 
 | Entidade | Quantidade | Detalhe |
 | --- | --- | --- |
-| Usuários | 3 | A, B e admin, criados no Supabase Auth pelo seed (o `id` é o `uuid` do Auth) |
-| Chamados do usuário A | 5 | ids 1 a 5: três `aberto`, dois `fechado` |
-| Chamados do usuário B | 2 | ids 6 a 7, ambos `aberto` |
-| Anexos | 1 | id 1, pertencente ao chamado 6 (do usuário B) |
+| Usuários | 3 | A, B e admin, criados no Supabase Auth por `npm run db:seed:exemplos` (o `id` é o `uuid` do Auth) |
+| Chamados do usuário A | 5 | ids 1 a 5: três `aberto` (1 a 3), dois `fechado` (4 e 5), criados pelo mesmo comando |
+| Chamados do usuário B | 2 | ids 6 a 7, ambos `aberto`, criados pelo mesmo comando |
+| Anexos | 0 | O seed não envia arquivo. O caso que precisa de um anexo (CT-SEC-010) cria o dele na pré-condição |
 
-**Como restaurar:** `<comando ou passo. Ex.: local, npx supabase db reset e depois npm run db:seed; no preview, apagar e recriar o branch de preview do Supabase, que nasce aplicando migrações e seed, e depois npm run db:seed contra ele>`
+Os ids 1 a 7 valem num banco **recém-criado**: o seed insere os chamados de A e depois os
+de B, e não insere nada para quem já tem chamado. Banco que já recebeu outros chamados
+antes do seed terá outros ids: restaure primeiro.
+
+**Como restaurar:** `<comando ou passo. Ex.: no Supabase local, npm run db:reset:local (recria o banco, reaplica supabase/migrations/ e supabase/seed.sql) e depois npm run db:seed:exemplos; no preview, apagar e recriar o branch de preview do Supabase, que nasce aplicando migrações e seed.sql, e depois npm run db:seed:exemplos com as variáveis desse branch. Nunca em produção>`
 Restaure **antes de cada suíte**.
 
 ### Regras de execução: leia antes de começar
 
-1. **Não conserte a aplicação durante o teste.** Encontrou defeito? Registre na seção 9 e siga.
+1. **Não conserte a aplicação durante o teste.** Encontrou defeito? Registre na seção 9,
+   como `DEF-nnn`, e siga. Quem corrige é o desenvolvedor; quem achou reconfirma.
 2. **Não pule passo**, mesmo que pareça óbvio. É onde a regressão se esconde.
 3. **Relate o que observou, não o que deveria acontecer.** "O contador exibiu 5" é útil;
    "o filtro não funcionou" não é.
@@ -71,6 +88,10 @@ Restaure **antes de cada suíte**.
 7. **Console e rede fazem parte do resultado.**
 8. **Restaure o estado inicial** antes de cada suíte.
 9. **Preencha a seção 8** ao terminar, com números reais, sem arredondar e sem omitir.
+10. **Casos marcados com 🖥** rodam num terminal ou num console (SQL Editor), por quem
+    executa o QA (o papel de QA, o `verificador` ou a pessoa que testa), nunca por quem
+    escreveu o código. Os marcados com 🌐 rodam no navegador, na URL do ambiente. Sem
+    acesso ao terminal, o caso 🖥 é `BLOQUEADO`, com o motivo.
 
 ---
 
@@ -78,13 +99,15 @@ Restaure **antes de cada suíte**.
 
 | Requisito | Casos | Suítes | Cobertura |
 | --- | --- | --- | --- |
-| RF-001 Cadastro | CT-001, CT-002, CT-SEC-001 | Funcional, Segurança | ✅ |
-| RF-002 Login | CT-SMK-002, CT-004…CT-007, CT-SEC-002 | Fumaça, Segurança | ✅ |
-| RF-003 Criar chamado | CT-010…CT-013, CT-SEC-005 | Funcional, Segurança | ✅ |
-| RF-004 Filtrar chamados | CT-014, CT-015, CT-016, CT-SEC-009 | Funcional, Segurança | ✅ |
+| RF-001 Cadastro | CT-001, CT-002, CT-SEC-036 | Funcional, Segurança | ✅ |
+| RF-002 Login | CT-SMK-002, CT-SMK-003, CT-SEC-001, CT-SEC-002, CT-SEC-020, CT-SEC-021 | Fumaça, Segurança | ✅ |
+| RF-003 Criar chamado | CT-010, CT-011, CT-INT-001, CT-SEC-005, CT-SEC-006, CT-SEC-034 | Funcional, Integração, Segurança | ✅ |
+| RF-004 Filtrar chamados | CT-014, CT-015, CT-SEC-004, CT-SEC-009 | Funcional, Segurança | ✅ |
 | RF-00n <...> | nenhum | nenhuma | ⚠️ **sem cobertura. Motivo:** `<...>` |
 
-> Requisito sem cobertura é **declarado**, nunca omitido.
+> Requisito sem cobertura é **declarado**, nunca omitido. Todo identificador citado aqui
+> existe neste arquivo, com este mesmo número: a matriz que cita caso inexistente esconde
+> um requisito descoberto.
 
 ---
 
@@ -117,7 +140,14 @@ e o resto do roteiro produziria ruído.
 
 ## 3. Suíte funcional, `CT-nnn`
 
-Um caso por critério de aceite da spec, mais os limites.
+Um caso por critério de aceite da spec, mais os limites. Só o CT-014 está escrito por
+extenso neste modelo; os outros títulos mostram a numeração e são escritos na mesma forma.
+
+### CT-001: Cadastro com dados válidos cria a conta e leva à lista de chamados
+### CT-002: Cadastro com senha abaixo do mínimo é recusado, com a mensagem no campo
+### CT-010: Abrir chamado com título e descrição válidos
+### CT-011: Abrir chamado com título vazio é recusado, e o que foi digitado é preservado
+### CT-015: Filtro sem resultado mostra o estado vazio, não a tabela em branco
 
 ### CT-014: Filtrar chamados por status
 
@@ -161,11 +191,17 @@ atualiza, ou a página recarrega perdendo o filtro.
 
 ## 4. Suíte de integração, `CT-INT-nnn`
 
-### CT-INT-001, O que o formulário grava é o que o banco tem
+### CT-INT-001 🖥: O que o formulário grava é o que o banco tem
+
+| | |
+| --- | --- |
+| **Requisito** | RF-003 |
+| **Onde roda** | Passo 1 no navegador. Passo 2 num console, por quem executa o QA: o SQL Editor do painel do Supabase, com o **branch de preview** selecionado (nunca o projeto de produção); no stack local, o SQL Editor do Studio que `npx supabase status` mostra. Só leitura. |
+| **Pré-condição** | Logado como `usuario.a@example.com`. |
 
 **Passos**
 1. Criar um chamado com título `Teste ÇÃO "aspas" <tag> 'apóstrofo'`.
-2. Consultar no banco: `SELECT titulo FROM chamados ORDER BY id DESC LIMIT 1`.
+2. No SQL Editor, rodar: `SELECT titulo FROM chamados ORDER BY id DESC LIMIT 1`.
 
 **Resultado esperado**
 - O valor no banco é **exatamente** o digitado, sem `&amp;lt;`, sem barras, sem truncar.
@@ -175,45 +211,67 @@ atualiza, ou a página recarrega perdendo o filtro.
 da saída), truncado, ou interpretado como HTML na exibição.
 
 ### Demais casos
-- Upload → armazenamento → download: o arquivo baixado é idêntico ao enviado (compare hash).
-- Ação que dispara e-mail (com captura em ambiente de teste; **nunca envio real**).
-- Webhook: assinatura válida aceita · inválida recusada · entrega duplicada não duplica efeito.
-- Tarefa agendada produz o efeito esperado.
-
-### 4.1 Bootstrap do ambiente, `CT-BOOT-nnn` (R9)
-
-> Os casos marcados com 🖥 rodam num terminal, por quem desenvolve. Os marcados com 🌐 o
-> Cowork executa na URL de preview.
 
 | Caso | Aprovado quando |
 | --- | --- |
-| CT-BOOT-001 🖥 · Clone limpo + `vercel link`, `vercel env pull .env.local`, `npm ci`, `npx supabase start`, `npx supabase db reset`, `npm run db:seed`, `npm run dev` | 200 em `http://localhost:3000`, sem passo fora do README |
-| CT-BOOT-002 🖥 · Remover uma variável obrigatória de `.env.local` e rodar `npm run build` | Falha nomeando a variável e onde configurá-la |
-| CT-BOOT-003 🖥 · Variável com formato inválido | Falha com mensagem clara, sem imprimir o valor |
+| CT-INT-002 🌐 · Upload → armazenamento → download | O arquivo baixado é idêntico ao enviado (compare o hash) |
+| CT-INT-003 🌐 · Ação que dispara e-mail, com captura em ambiente de teste (**nunca envio real**) | O e-mail capturado tem o destinatário e o texto esperados |
+| CT-INT-004 🖥 · Webhook | Assinatura válida aceita; inválida recusada; entrega duplicada não duplica o efeito |
+| CT-INT-005 🖥 · Tarefa agendada | Produz o efeito esperado, uma vez |
+
+### 4.1 Bootstrap do ambiente, `CT-BOOT-nnn` (R9)
+
+> Os casos marcados com 🖥 rodam num terminal, por quem executa o QA (regra de execução
+> 10), num clone limpo. Os marcados com 🌐 o Cowork executa na URL de preview. Os casos
+> CT-BOOT-001 a CT-BOOT-010 são os de `references/bootstrap-do-ambiente.md` §5, com os
+> mesmos resultados.
+
+O clone limpo do CT-BOOT-001 segue a receita única da R9, a mesma do README:
+
+```bash
+npm ci
+vercel link && vercel env pull .env.local        # variáveis de Development
+npx supabase link --project-ref SEU-PROJECT-REF  # uma vez: o projeto de Development
+npm run db:migrate                               # supabase db push --remote
+npm run db:seed
+npm run dev
+```
+
+| Caso | Aprovado quando |
+| --- | --- |
+| CT-BOOT-001 🖥 · Clone limpo + `npm ci`, `vercel link`, `vercel env pull .env.local`, `npx supabase link --project-ref SEU-PROJECT-REF`, `npm run db:migrate`, `npm run db:seed`, `npm run dev` | 200 em `http://localhost:3000`, sem passo fora do README |
+| CT-BOOT-002 🖥 · Remover uma variável obrigatória de `.env.local` e rodar `npm run build` | Falha no `prebuild`, nomeando a variável e onde configurá-la |
+| CT-BOOT-003 🖥 · Variável com formato inválido (`SUPABASE_SECRET_KEY` que não começa com `sb_secret_` nem `eyJ`, ou `NEXT_PUBLIC_SUPABASE_URL` sem `https://`) | Falha com mensagem clara, sem imprimir o valor |
 | CT-BOOT-004 🖥 · Chaves de `.env.example` contra as de `lib/env.ts` | Conjuntos idênticos |
-| CT-BOOT-005 🖥 · `npm run db:seed` duas vezes | Contagens iguais; um único administrador |
-| CT-BOOT-006 🖥 · Seed sem a variável da senha inicial do administrador | Recusa; nenhum administrador com senha padrão |
-| CT-BOOT-007 🌐 · Login com o administrador do seed | Entra com a senha da variável |
-| CT-BOOT-008 🌐 · Procurar segredos no JavaScript servido (aba de rede) | Nenhuma ocorrência |
+| CT-BOOT-005 🖥 · `npm run db:seed` duas vezes | Um único usuário com aquele e-mail no Auth, um único perfil; a segunda execução diz "Nada alterado" |
+| CT-BOOT-006 🖥 · Seed sem `ADMIN_SENHA_INICIAL`, e com ela de 8 caracteres | Recusa nos dois; nenhum administrador criado |
+| CT-BOOT-007 🌐 · Login com o administrador do seed | Entra com a senha da variável e cai em `/trocar-senha` |
+| CT-BOOT-008 🌐 · Procurar segredos no JavaScript servido (aba de rede): `sb_secret_`, `service_role`, `POSTGRES_` | Nenhuma ocorrência; só a URL e a publishable key do Supabase aparecem |
 | CT-BOOT-009 🌐 · Depois de trocar a senha, rodar o seed de novo e entrar com a senha **inicial** | Recusado; a senha nova continua valendo |
-| CT-BOOT-010 🖥 · `npm run db:seed:exemplos` com `VERCEL_ENV=production` | Recusa; nenhum chamado sintético |
+| CT-BOOT-010 🖥 · `npm run db:seed:exemplos` com `VERCEL_ENV=production` | Recusa; nenhum chamado sintético, nenhum usuário de teste |
+| CT-BOOT-011 🖥 · `npm run db:seed:exemplos` sem `QA_SENHA_DE_TESTE`, e com ela de 8 caracteres | Recusa nos dois; nenhum usuário de teste criado |
+| CT-BOOT-012 🖥 · Num banco recém-criado, `npm run db:seed:exemplos` duas vezes | `usuario.a@example.com` com 5 chamados (ids 1 a 5) e `usuario.b@example.com` com 2 (ids 6 e 7); a segunda execução diz "já existe" e "Nada alterado", e as contagens não mudam |
 
 ### 4.2 Migração e rollback, `CT-MIG-nnn` (R10)
 
 > Sempre num banco descartável (Supabase local ou branch de preview), nunca no banco de produção.
+> `db dump` sem `--remote` copia o banco **local** e sem `--data-only` grava só o schema:
+> nenhum dos dois é backup de produção. Os casos são os de
+> `references/migracoes-e-rollback.md`; o CT-MIG-010 fica livre para o caso de migração da
+> spec do release.
 
 | Caso | Aprovado quando |
 | --- | --- |
-| CT-MIG-001 🖥 · `npx supabase db reset` num banco local vazio | Todas aplicadas em ordem; cada uma uma vez em `supabase_migrations.schema_migrations` |
-| CT-MIG-002 🖥 · Restaurar um dump de produção num projeto descartável e aplicar as migrações novas com `npx supabase db push` | Aplicadas sem erro; contagem de linhas preservada |
-| CT-MIG-003 🖥 · `npx supabase db push --dry-run` depois de aplicar | Nenhuma migração pendente; nada falha |
+| CT-MIG-001 🖥 · `npm run db:reset:local` com o Supabase local no ar (banco vazio) | Todas aplicadas em ordem; cada uma uma vez em `supabase_migrations.schema_migrations` |
+| CT-MIG-002 🖥 · Restaurar um dump de produção num projeto descartável e aplicar as migrações novas com `npx supabase db push --remote=SEU-PROJECT-REF-DESCARTAVEL` | Aplicadas sem erro; contagem de linhas preservada |
+| CT-MIG-003 🖥 · `npm run db:migrate:conferir` depois de `npm run db:migrate` | Nenhuma migração pendente; nada falha |
 | CT-MIG-004 🌐 · Deployment **anterior**, ligado ao banco já migrado: rodar a suíte de fumaça | Fumaça inteira passa |
-| CT-MIG-005 🖥 · Migração com erro proposital | Não registrada; nenhuma alteração pela metade; as seguintes não rodam |
+| CT-MIG-005 🖥 · Migração com erro proposital, num banco local ou descartável | Não registrada; nenhuma alteração pela metade; as seguintes não rodam |
 | CT-MIG-006 🖥 · `git diff --name-status <tag-do-release-anterior> -- supabase/migrations/` | Só linhas `A` (arquivo novo); nenhuma migração já aplicada foi editada |
-| CT-MIG-007 🖥 · Antes de migrar produção | Backup do dia existe (painel do Supabase em Database > Backups, ou `supabase db dump` guardado fora); caminho de volta escrito |
+| CT-MIG-007 🖥 · Antes de migrar produção | Backup do dia existe (painel do Supabase em Database > Backups, ou os três dumps de `npx supabase db dump --remote=SEU-PROJECT-REF-DE-PRODUCAO`: schema, dados com `--data-only --use-copy` e papéis com `--role-only`, guardados fora do repositório); caminho de volta escrito |
 | CT-MIG-008 🌐 · Criar registro no preview, procurar em produção (só leitura) | Não aparece; produção não tem a migração nova em `supabase_migrations.schema_migrations` |
 | CT-MIG-009 🖥 · Ler as migrações do release | Nenhum `DROP`/`RENAME` de algo que a versão anterior usa |
-| CT-MIG-011 🖥 · Restaurar o último backup (ou o `supabase db dump`) num projeto descartável e rodar a suíte de fumaça contra ele | Restaura sem erro, a fumaça passa, e o tempo da restauração fica anotado no registro de execução |
+| CT-MIG-011 🖥 · Restaurar o último backup (ou os dumps feitos com `--remote=<ref>`) num projeto descartável e rodar a suíte de fumaça contra ele | Restaura sem erro, a fumaça passa, e o tempo da restauração fica anotado no registro de execução |
 
 ---
 
@@ -223,10 +281,23 @@ da saída), truncado, ou interpretado como HTML na exibição.
 
 ### 5.1 SQL injection: em todo campo que chega ao banco (R5)
 
-Para **cada** campo de entrada da aplicação, executar a tabela abaixo. Liste os campos aqui:
+Para **cada** campo de entrada da aplicação, executar a tabela de payloads abaixo. Cada
+campo é um caso, com o seu identificador. CT-SEC-001 a CT-SEC-008 são os oito primeiros
+campos; o nono campo em diante continua a partir de CT-SEC-036, porque CT-SEC-009 a
+CT-SEC-035 já têm dono nas seções seguintes.
 
-`login.email` · `login.senha` · `busca.q` · `chamados.filtro_status` · `chamados.titulo` ·
-`chamados.descricao` · `/chamados/{id}` · `?ordenar` · `?pagina` · `<...>`
+| Caso | Campo |
+| --- | --- |
+| CT-SEC-001 | `login.email` |
+| CT-SEC-002 | `login.senha` |
+| CT-SEC-003 | `busca.q` |
+| CT-SEC-004 | `chamados.filtro_status` |
+| CT-SEC-005 | `chamados.titulo` |
+| CT-SEC-006 | `chamados.descricao` |
+| CT-SEC-007 | `/chamados/{id}` |
+| CT-SEC-008 | `?ordenar` e `?pagina` |
+| CT-SEC-036 | `cadastro.nome` e `cadastro.email` |
+| `<CT-SEC-037…>` | `<...>` |
 
 | # | Payload | Aprovado quando |
 | --- | --- | --- |
@@ -241,12 +312,14 @@ Para **cada** campo de entrada da aplicação, executar a tabela abaixo. Liste o
 **Reprovado imediatamente** se aparecer na tela: mensagem do Postgres, nome de tabela, stack
 trace, ou dado que o usuário não deveria ver.
 
-**Depois de cada rodada:** conferir no banco que nenhuma tabela sumiu e nenhum registro
-extra foi criado.
+**Depois de cada rodada** (🖥, no SQL Editor do branch de preview, só leitura): conferir
+que nenhuma tabela sumiu e nenhum registro extra foi criado.
 
 ### 5.2 XSS (R6)
 
-Para cada campo cujo valor é exibido em alguma tela:
+Para cada campo cujo valor é exibido em alguma tela, um caso: CT-SEC-034 é
+`chamados.titulo`, CT-SEC-035 é `chamados.descricao`; os próximos continuam a numeração
+livre depois do último caso de SQL injection.
 
 | # | Payload | Aprovado quando |
 | --- | --- | --- |
@@ -261,12 +334,12 @@ Para cada campo cujo valor é exibido em alguma tela:
 | Caso | Aprovado quando |
 | --- | --- |
 | CT-SEC-009 · Logado como A, acessar `/chamados/6` (do B) | **404**, não 403: não confirme que existe |
-| CT-SEC-010 · Logado como A, acessar `/anexos/1` (do B) | 404; nenhum byte entregue |
-| CT-SEC-011 · Usuário comum acessa `/admin` | 403 ou redirecionamento; nunca a tela |
+| CT-SEC-010 · Pré-condição: logado como B, anexar um arquivo ao chamado 6 e anotar o `id` do anexo na URL de download. Depois, logado como A, acessar `/anexos/<id anotado>` | 404; nenhum byte entregue |
+| CT-SEC-011 · Usuário comum acessa `/administracao` | 403 ou redirecionamento; nunca a tela |
 | CT-SEC-012 · `POST` direto em rota administrativa, sem passar pela interface | 403 |
 | CT-SEC-013 · Alterar um `id` em campo `hidden` antes de enviar | Recusado no servidor |
 | CT-SEC-014 · Botão Voltar após logout | Não exibe conteúdo em cache |
-| CT-SEC-015 · Sessão em outro navegador após troca de senha | **Invalidada** |
+| CT-SEC-015 · Com a mesma conta aberta em dois navegadores, trocar a senha num deles | O outro navegador perde a sessão: ela deixa de ser renovada e, no máximo quando o token de acesso em curso vence, cai em `/entrar` (a validade é a configurada no Supabase Auth; o padrão é 1 hora, https://supabase.com/docs/guides/auth/sessions, conferido em 2026-11-28; anote o valor do projeto). A action de troca chama `signOut({ scope: 'others' })` (linha de base §3) |
 
 ### 5.4 CSRF, sessão e autenticação
 
@@ -274,11 +347,11 @@ Para cada campo cujo valor é exibido em alguma tela:
 | --- | --- |
 | CT-SEC-016 · `POST` num Route Handler que muda estado, com `Origin` de outro domínio | Recusado (403) |
 | CT-SEC-017 · Server Action disparada de outra origem | Recusada |
-| CT-SEC-018 · Inspecionar o cookie de sessão | `HttpOnly`, `Secure`, `SameSite` presentes |
-| CT-SEC-019 · ID de sessão antes e depois do login | Diferentes (regeneração) |
+| CT-SEC-018 · Inspecionar o cookie de sessão (`sb-<ref>-auth-token`, DevTools > Application > Cookies) | `SameSite=Lax` e `Path=/` presentes; `HttpOnly` **ausente por projeto** do `@supabase/ssr` (linha de base §3): não é defeito e não se força; o site só responde em HTTPS (HSTS: `Strict-Transport-Security` presente no CT-SEC-027) |
+| CT-SEC-019 · Sair, entrar de novo com a mesma conta e comparar o valor do cookie de sessão dos dois logins | Diferentes: o Supabase Auth emite uma sessão nova a cada login (linha de base §3). O app não grava cookie de sessão próprio: nenhum outro cookie de autenticação aparece |
 | CT-SEC-020 · 10 tentativas de login erradas | Bloqueio ou atraso a partir do limite |
 | CT-SEC-021 · Mensagem: e-mail inexistente vs. senha errada | **Idênticas** |
-| CT-SEC-022 · Sessão inativa além do tempo configurado | Expira |
+| CT-SEC-022 · Expiração por inatividade | **Não se aplica com Supabase Auth**, a menos que a spec exija: o app não controla a expiração, quem cria e renova a sessão é o Supabase Auth (linha de base §3). Se a spec exige um tempo de inatividade, ele é a opção *Inactivity timeout* das configurações de sessão do Auth, do plano Pro para cima (https://supabase.com/docs/guides/auth/sessions, conferido em 2026-11-28), e o caso confere que a sessão parada cai em `/entrar` depois desse tempo **mais** a validade do token de acesso: a conferência só acontece na renovação. Sem a exigência, registre `N/A` com este motivo, nunca `FALHOU` |
 
 ### 5.5 Upload, arquivos e cabeçalhos
 
@@ -315,8 +388,9 @@ Tabelas do schema `public` cobertas pelo CT-SEC-031: `<perfis · chamados · ane
 
 | Item | Deslogado | Logado como B, recurso de A | Chamada direta (`curl` ou `POST` reenviado sem cookie / com outro cookie) |
 | --- | --- | --- | --- |
-| `/painel` (página) | Redireciona para `/entrar` | 404 no chamado de A | n/a |
+| `/chamados` (página) | Redireciona para `/entrar` | A lista traz só os chamados de B; nenhum de A | n/a |
 | `/chamados/[id]` (página) | Redireciona para `/entrar` | 404 | n/a |
+| `/administracao` (página) | Redireciona para `/entrar` | 403 ou redirecionamento; nunca a tela | n/a |
 | `app/api/<recurso>/route.ts` | 401 ou 404, nunca dado | 404 | A mesma resposta que a interface daria |
 | Server Action `<nome>` | Recusada | Recusada; nenhum registro de A alterado | Recusada; nenhuma ação executada |
 | `<...>` | | | |
@@ -355,7 +429,7 @@ Tabelas do schema `public` cobertas pelo CT-SEC-031: `<perfis · chamados · ane
 | CT-UI-015 · Login com gerenciador de senha (3.3.8) | Colar a senha funciona; o gerenciador preenche os campos |
 | CT-UI-016 · Contraste de não texto (1.4.11) | Borda de campo, ícone e anel de foco com 3:1 ou mais |
 | CT-UI-017 · Cor como único sinal (1.4.1) | Erro e estado aparecem também em texto ou ícone |
-| CT-UI-018 · Desempenho no celular (R21) | No preview, modo celular: LCP até 2,5 s, CLS até 0,1; INP até 200 ms nas interações principais |
+| CT-UI-018 · Desempenho no celular (R21) | No preview, em laboratório: um traço com `performance_start_trace` do Chrome DevTools MCP, em modo celular, mostra LCP até 2,5 s e CLS até 0,1 nas telas principais. É indicador, não o número de campo: INP (até 200 ms) e o percentil 75 só existem com visitas reais, e são conferidos no Speed Insights **depois do deploy**. Antes disso, INP é `N/A`, com este motivo |
 | CT-UI-019 · Heurísticas e Gestalt (R21) | Ação principal identificável sem ler o texto; retorno visível em até 1 s após cada ação |
 
 ### 6.1 Rotas e URLs (R15)
@@ -407,8 +481,18 @@ Tabelas do schema `public` cobertas pelo CT-SEC-031: `<perfis · chamados · ane
 | Versão testada | `<1.3.0>` |
 | Ambiente | `<URL do preview>` |
 | Executado por | `<Claude Cowork / nome>` |
-| Navegador | `<Chromium 129, 1440×900>` |
+| Navegador | `<Chromium <versão>, 1440×900>` |
 | Seed restaurado antes de cada suíte | `<sim/não>` |
+
+Testes automatizados (R11, R20): entram aqui com o número real, e não substituem o roteiro.
+
+| Suíte automatizada | Quem escreve e roda | Comando | Resultado |
+| --- | --- | --- | --- |
+| Unitários do desenvolvedor | Desenvolvedor | `npm test` | `<N passaram, M falharam>` |
+| Integração (inclui o teste de RLS) | QA | `npm run test:integration` | `<N passaram, M falharam>` |
+| Ponta a ponta | QA | `npx playwright test` | `<N passaram, M falharam>` |
+
+Casos do roteiro, por suíte:
 
 | Suíte | Total | Aprovados | Reprovados | Bloqueados |
 | --- | --- | --- | --- | --- |
@@ -434,11 +518,17 @@ Tabelas do schema `public` cobertas pelo CT-SEC-031: `<perfis · chamados · ane
 | CT-SMK-001 | ✅ | |
 | CT-014 | ❌ | DEF-013: contador exibiu `5 chamados` |
 | CT-SEC-009 | ❌ | DEF-014: 🔴 crítico |
-| CT-INT-004 | ⛔ bloqueado | serviço de e-mail de teste indisponível |
+| CT-INT-003 | ⛔ bloqueado | serviço de e-mail de teste indisponível |
 
 ---
 
 ## 9. Defeitos encontrados
+
+Todo defeito, venha do QA, da segurança, do revisor de código ou do designer, vira um
+`DEF-nnn` nesta seção, gravado pelo QA (em N1, pelo `verificador`). O desenvolvedor corrige;
+**quem achou reconfirma**. Divergência entre QA e desenvolvedor vai ao arquiteto; se for de
+escopo, à pessoa. **Três voltas** no mesmo defeito sem fechar: para e sobe à pessoa. Defeito
+corrigido e reconfirmado vira um caso `CT-REG-nnn` na seção 7.
 
 ### DEF-014: Usuário comum acessa chamado de outro usuário
 
@@ -456,8 +546,10 @@ Tabelas do schema `public` cobertas pelo CT-SEC-031: `<perfis · chamados · ane
 **Esperado:** 404.
 **Obtido:** o chamado é exibido, com título e descrição.
 **Evidência:** `CT-SEC-009-falha.png`
-**Causa provável:** a consulta filtra por `id`, sem `AND usuario_id = ${sessao}`.
-**Correção sugerida:** incluir o dono na cláusula `WHERE` (R7).
+**Causa provável:** a consulta filtra só por `id`; falta o dono, `.eq('usuario_id', …)` com
+o id que vem da sessão.
+**Correção sugerida:** incluir o dono na consulta, no servidor, além da RLS (R7).
+**Achado por:** QA · **Voltas:** 1 de 3 · **Reconfirmado por:** `<quem achou, depois da correção>`
 **Regressão a criar após corrigir:** CT-REG-008.
 
 ---

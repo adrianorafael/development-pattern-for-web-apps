@@ -4,7 +4,8 @@
 > dez heurísticas de Nielsen)? A organização visual diz o que está junto e o que é mais
 > importante (Gestalt)? Funciona sem mouse, sem cor e com leitor de tela (WCAG 2.2, nível
 > AA)? E carrega dentro do orçamento (Core Web Vitals)? O **designer de UX** responde às
-> três primeiras na spec e na revisão; o QA prova as quatro no preview.
+> três primeiras na spec e na revisão, e aponta no código os riscos da quarta; o **QA**
+> prova as três primeiras no preview e mede a quarta.
 
 A R8 diz **como** a interface é construída (componentes, Server Components, tokens do
 Tailwind). A R17 diz **como o texto** é escrito. Esta referência diz se a tela **serve** a
@@ -14,7 +15,7 @@ vez, que funciona no teclado e que abre rápido num celular de entrada é outra 
 | Falha | Como acontece | O custo |
 | --- | --- | --- |
 | Tela bonita e confusa | Ação principal com o mesmo peso de cinco secundárias | O usuário procura, desiste, abre chamado de suporte |
-| Só com mouse | `div` com `onClick`, modal que prende o foco, ícone sem rótulo | Quem usa teclado ou leitor de tela não consegue usar o app |
+| Só com mouse | `div` com `onClick`, modal que não devolve o foco nem fecha com Esc, ícone sem rótulo | Quem usa teclado ou leitor de tela não consegue usar o app |
 | Lento no celular | Imagem sem tamanho, fonte que pisca, JavaScript desnecessário | A página que parecia rápida no notebook leva cinco segundos no 4G |
 
 ---
@@ -62,8 +63,8 @@ principal continuam visíveis?** Se não, a organização está no texto, não n
 
 ## 3. Acessibilidade: WCAG 2.2, nível AA
 
-A [WCAG 2.2](https://www.w3.org/TR/WCAG22/) é Recomendação do W3C de 12 de dezembro de 2024
-(lida em 2026-11-27). Nível **AA** é o mínimo deste padrão em todo nível de segurança. A
+A [WCAG 2.2](https://www.w3.org/TR/WCAG22/) é Recomendação do W3C desde outubro de 2023;
+a edição atual é de 12 de dezembro de 2024 (lida em 2026-11-27). Nível **AA** é o mínimo deste padrão em todo nível de segurança. A
 seção de acessibilidade em [stack-nextjs-vercel.md](stack-nextjs-vercel.md) §5 já traz o
 básico (rótulo, foco visível, contraste, `aria-label`, títulos, modal); somam-se a ela:
 
@@ -75,7 +76,7 @@ básico (rótulo, foco visível, contraste, `aria-label`, títulos, modal); soma
 | 2.5.8 Tamanho do alvo (mínimo) | Alvo de toque de pelo menos 24 por 24 px CSS, salvo exceções | `min-h-6 min-w-6` no mínimo; em ação principal no celular, `min-h-11` |
 | 3.3.8 Autenticação acessível (mínimo) | Login sem teste cognitivo obrigatório | Permitir colar senha e gerenciador de senhas (`autoComplete="current-password"`); link mágico do Supabase Auth como alternativa |
 | 1.4.1 Uso de cor | Cor nunca é o único sinal | Erro com ícone e texto, não só borda vermelha |
-| 2.1.1 Teclado | Tudo funciona por teclado | Só `<button>` e `<a>` são clicáveis; nunca `div onClick` |
+| 2.1.1 Teclado | Tudo funciona por teclado | Só elementos interativos nativos recebem ação: `<button>`, `<a href>`, `<input>`, `<select>`, `<textarea>`, `<summary>`. Nunca `div onClick` |
 
 ```tsx
 {/* ❌ clicável só com mouse, invisível para leitor de tela */}
@@ -116,22 +117,33 @@ que é onde a maior parte dos apps pessoais vive:
 
 ## 5. Orçamento de desempenho
 
-Os limites de "bom" dos Core Web Vitals, medidos no percentil 75 das visitas, separando
-celular e computador ([web.dev/articles/vitals](https://web.dev/articles/vitals), lida em
-2026-11-27):
+Os limites de "bom" dos Core Web Vitals valem para o percentil 75 das **visitas reais**,
+separando celular e computador ([web.dev/articles/vitals](https://web.dev/articles/vitals),
+lida em 2026-11-27):
 
 | Métrica | Bom | O que mais derruba neste stack |
 | --- | --- | --- |
-| **LCP** (maior conteúdo visível) | até 2,5 s | Imagem principal sem `priority` ou sem tamanho; busca de dados em cascata (R20 §4) |
+| **LCP** (maior conteúdo visível) | até 2,5 s | Imagem principal sem tamanho, ou não marcada para carregar com prioridade conforme a API do `next/image` da versão do projeto; busca de dados em cascata (R20 §4) |
 | **INP** (resposta à interação) | até 200 ms | Componente cliente grande demais; trabalho pesado no evento de clique |
 | **CLS** (estabilidade do layout) | até 0,1 | Imagem e anúncio sem dimensão; fonte sem `next/font`; banner que entra depois |
 
-- **Antes do deploy**: no preview, em modo celular, as ferramentas `lighthouse_audit` e
-  `performance_start_trace` do Chrome DevTools MCP (`docs/tool-reference.md` do
-  repositório, lido em 2026-11-27); o resultado entra no roteiro de QA.
-- **Depois do deploy**: o Speed Insights da Vercel dá o percentil 75 real; o
-  `vercel-optimize` investiga as rotas que as métricas apontam.
-- Um número fora do orçamento é defeito com caso de teste, não "melhoria futura".
+O que dá para medir, e quando (ferramentas conferidas em `docs/tool-reference.md` do
+repositório `ChromeDevTools/chrome-devtools-mcp`, commit `597b029`, lido em 2026-11-28):
+
+| Momento | Quem | O que se mede | Com o quê |
+| --- | --- | --- | --- |
+| Fase 4, no código | Designer de UX | **Riscos** de LCP e CLS: imagem principal com tamanho e prioridade, fonte com `next/font`, nada que entra depois sem espaço reservado | Leitura do diff e da tela em `npm run dev` |
+| Fase 5, no preview | QA | **LCP e CLS em laboratório**, modo celular | `performance_start_trace` do Chrome DevTools MCP |
+| Depois do deploy | Release | **INP** e o **percentil 75** de LCP, INP e CLS | Speed Insights da Vercel; o `vercel-optimize` investiga as rotas que as métricas apontam |
+
+- A medida de laboratório é um **indicador**: uma carga, uma máquina, uma rede. Ela pega a
+  regressão grosseira antes do deploy; não é o percentil 75.
+- **INP não se mede antes do deploy**: ele exige interação de gente de verdade, e o
+  percentil 75 exige visitas. Não declare os dois "dentro do orçamento" no preview.
+- `lighthouse_audit` do Chrome DevTools MCP cobre acessibilidade, SEO e boas práticas, e
+  **exclui desempenho**: serve de evidência para a §3, não para esta seção.
+- LCP ou CLS de laboratório fora do limite é defeito com caso de teste, não "melhoria
+  futura". INP ou percentil 75 fora do limite, depois do deploy, vira spec (R3).
 
 ---
 
@@ -144,5 +156,5 @@ celular e computador ([web.dev/articles/vitals](https://web.dev/articles/vitals)
 - [ ] WCAG 2.2 AA: contraste de texto e de não texto, foco visível e não encoberto, alvo de 24 px ou mais, teclado, cor nunca sozinha, login que aceita colar senha
 - [ ] `web-design-guidelines` rodada sobre os arquivos de interface do diff
 - [ ] Formulário em uma coluna, rótulo visível, erro no campo, valores preservados
-- [ ] LCP, INP e CLS dentro do orçamento no preview, em modo celular
-- [ ] Texto revisado pela R17 (`scan-linguagem.sh`)
+- [ ] Riscos de LCP e CLS conferidos no código: imagem principal com tamanho e prioridade, fonte com `next/font`, nada que entra depois sem espaço reservado. A medição é do QA (§5)
+- [ ] Texto revisado pela R17 (`bash scripts/scan/scan-linguagem.sh`)

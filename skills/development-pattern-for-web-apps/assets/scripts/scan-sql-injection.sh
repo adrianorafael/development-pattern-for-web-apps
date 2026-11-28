@@ -6,11 +6,12 @@
 #
 # USO
 #   bash scan-sql-injection.sh                  # varre a árvore de trabalho
-#   bash scan-sql-injection.sh lib/db.ts ...    # varre caminhos específicos
+#   bash scan-sql-injection.sh lib/db.ts lib/ # arquivos ou pastas específicos
 #
 # SAÍDA
 #   0  limpo
 #   1  achados, NÃO FAÇA COMMIT
+#   2  caminho passado como argumento não existe
 #
 # FALSO POSITIVO
 #   Marcador  scan-sql:allow  como comentário NA LINHA ou NA LINHA IMEDIATAMENTE ACIMA
@@ -129,7 +130,19 @@ echo "💉 Procurando SQL montado por concatenação…"
 echo
 
 if [ "$#" -gt 0 ]; then
-  for f in "$@"; do varrer_arquivo "$f"; done
+  # Cada argumento é um arquivo ou uma pasta. Pasta é varrida por dentro; caminho que não
+  # existe é erro (antes, uma pasta passava em silêncio e o resultado saía "limpo").
+  for alvo in "$@"; do
+    if [ -d "$alvo" ]; then
+      while IFS= read -r f; do varrer_arquivo "$f"; done \
+        < <(find "$alvo" -type f -not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/.next/*')
+    elif [ -f "$alvo" ]; then
+      varrer_arquivo "$alvo"
+    else
+      echo "${RED}Caminho não encontrado: $alvo${NC}" >&2
+      exit 2
+    fi
+  done
 elif git rev-parse --git-dir >/dev/null 2>&1; then
   while IFS= read -r f; do varrer_arquivo "$f"; done \
     < <(git ls-files --cached --others --exclude-standard)

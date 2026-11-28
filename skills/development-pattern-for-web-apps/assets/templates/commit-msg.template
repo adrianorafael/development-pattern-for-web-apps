@@ -21,8 +21,10 @@ ARQUIVO="$1"
 [ -f "$ARQUIVO" ] || exit 0
 
 PADROES=(
-  'Co-Authored-By:.*(Claude|Anthropic|Copilot|Cursor|GPT|Gemini|AI)'
-  'Co-authored-by:.*(Claude|Anthropic|Copilot|Cursor|GPT|Gemini)'
+  'Co-Authored-By:.*(Claude|Anthropic|Copilot|Cursor|GPT|Gemini)'
+  # "AI" só como palavra inteira: a busca ignora caixa, e "ai" solto casaria com o nome
+  # ou o e-mail de uma pessoa (maria@…), recusando um coautor humano legítimo.
+  'Co-Authored-By:.*[^[:alnum:]]AI([^[:alnum:]]|$)'
   'Generated with .*(Claude|Anthropic|Copilot|Cursor)'
   '🤖 Generated'
   'Claude-Session:'
@@ -59,7 +61,7 @@ if [ "$ACHOU" -eq 1 ]; then
   echo "Este hook é a rede que pega o que passar dela."
   echo
   echo "Para auditar o histórico já existente:"
-  echo "   git log --all --format='%b' | grep -inE 'co-authored-by|generated with|claude-session'"
+  echo "   git log --all --format='%b' | grep -inE 'co-authored-by:.*(claude|anthropic|copilot|cursor|gpt|gemini)|generated with .*(claude|anthropic|copilot|cursor)|claude-session:'"
   echo "   (reescrever histórico já publicado muda todos os hashes e quebra o clone alheio)"
   exit 1
 fi

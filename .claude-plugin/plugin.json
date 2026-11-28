@@ -1,7 +1,7 @@
 {
   "name": "development-pattern-for-web-apps",
-  "version": "2.2.0",
-  "description": "Guarda-corpo para construir apps web pessoais em Next.js + Tailwind + Supabase na Vercel com agentes de IA. Squad multiagente de oito papéis em que quem escreve não aprova (arquiteto, desenvolvedor, designer de UX, QA, segurança, revisor de código, documentador, release); SQL e filtros sempre parametrizados, RLS em toda tabela, login pelo Supabase Auth, Storage privado, segredos fora do repositório e do chat, repositório privado por padrão; código limpo e padrões de projeto; usabilidade, Gestalt, WCAG 2.2 AA e Core Web Vitals; teste unitário do desenvolvedor e integrado do QA; skills oficiais da Vercel, Supabase, Cloudflare e NVIDIA atualizadas e varridas antes de instalar; migrações compatíveis com o Instant Rollback; documentação técnica e de manutenção; e um roteiro de testes em Markdown para o Claude Cowork executar QA e regressão no preview.",
+  "version": "2.3.0",
+  "description": "Guarda-corpo para construir apps web pessoais em Next.js + Tailwind + Supabase na Vercel com agentes de IA. Squad em que quem escreve não aprova: oito papéis especialistas (arquiteto, desenvolvedor, designer de UX, QA, segurança, revisor de código, documentador, release) e um verificador único para projetos simples. SQL e filtros sempre parametrizados, RLS em toda tabela, login pelo Supabase Auth, Storage privado, segredos fora do repositório e do chat, repositório privado por padrão; código limpo e padrões de projeto; usabilidade, Gestalt, WCAG 2.2 AA e Core Web Vitals; teste unitário do desenvolvedor e integrado do QA; skills oficiais da Vercel, Supabase, Cloudflare e NVIDIA varridas antes de instalar; migrações compatíveis com o Instant Rollback, com os comandos do CLI do Supabase 3.x; documentação técnica e de manutenção; e um roteiro de testes em Markdown para o Claude Cowork executar QA e regressão no preview.",
   "author": {
     "name": "adrianorafael",
     "url": "https://github.com/adrianorafael"
@@ -33,10 +33,11 @@
     "./skills/development-pattern-for-web-apps/assets/agents/arquiteto.md",
     "./skills/development-pattern-for-web-apps/assets/agents/desenvolvedor.md",
     "./skills/development-pattern-for-web-apps/assets/agents/designer-ux.md",
-    "./skills/development-pattern-for-web-apps/assets/agents/qa.md",
-    "./skills/development-pattern-for-web-apps/assets/agents/seguranca.md",
-    "./skills/development-pattern-for-web-apps/assets/agents/revisor-de-codigo.md",
     "./skills/development-pattern-for-web-apps/assets/agents/documentador.md",
-    "./skills/development-pattern-for-web-apps/assets/agents/release.md"
+    "./skills/development-pattern-for-web-apps/assets/agents/qa.md",
+    "./skills/development-pattern-for-web-apps/assets/agents/release.md",
+    "./skills/development-pattern-for-web-apps/assets/agents/revisor-de-codigo.md",
+    "./skills/development-pattern-for-web-apps/assets/agents/seguranca.md",
+    "./skills/development-pattern-for-web-apps/assets/agents/verificador.md"
   ]
 }

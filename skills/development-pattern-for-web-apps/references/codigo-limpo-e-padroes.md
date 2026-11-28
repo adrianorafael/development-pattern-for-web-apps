@@ -20,23 +20,43 @@ o **desenvolvedor** escreve e o que o **revisor de código** confere (R19).
 
 ---
 
-## 1. Camadas, e a dependência aponta para dentro
+## 1. Camadas, e a dependência aponta para um lado só
+
+A direção é **tela → ação → (serviço puro | acesso a dados)**. O serviço e o acesso a dados
+ficam lado a lado, abaixo da ação: nenhum dos dois importa o outro.
 
 ```
-app/                 rotas, páginas, layouts: compõem componentes e chamam ações
+app/                 telas: rotas, páginas, layouts; compõem componentes e chamam ações
 components/          interface: recebe dados por props, não sabe de onde vieram
-actions/             Server Actions: autorização → validação Zod → serviço → revalidação
+actions/             Server Actions: autorização → validação Zod → acesso a dados e
+                     serviço → revalidação. É a ação que orquestra
 lib/servicos/        regra de negócio pura: sem Next, sem Supabase, testável sozinha
-lib/db.ts            acesso a dados: o único lugar que fala com o Supabase (R5)
+lib/db.ts            acesso a dados: o único lugar que consulta o banco (R5)
 lib/env.ts           configuração validada (R9)
 ```
 
 - `components/` nunca importa `lib/db.ts`. Quem busca dado é a página (Server Component) ou
   a ação; o componente recebe pronto.
-- `lib/servicos/` não importa nada de `next/*` nem de `@supabase/*`. É onde mora a regra
-  de negócio, e é por isso que ela é a parte mais fácil de testar.
+- `lib/servicos/` não importa nada de `next/*` nem de `@supabase/*`, e portanto não chama
+  `lib/db.ts`. A **ação** busca o dado no acesso a dados, entrega ao serviço como
+  argumento, recebe a decisão e grava. É por isso que a regra de negócio é a parte mais
+  fácil de testar: entra valor, sai valor.
 - Uma importação que sobe a escada (serviço importando componente, `db.ts` importando ação)
-  é um defeito de desenho, não de estilo.
+  ou que cruza de lado (serviço importando `db.ts`) é um defeito de desenho, não de estilo.
+
+```ts
+// ❌ o serviço busca o próprio dado: deixa de ser puro e só testa com banco
+export async function calcularPrazoDoChamado(id: string) {
+  const chamado = await buscarChamado(id); // importa lib/db.ts
+  /* ... */
+}
+
+// ✅ a ação busca e orquestra; o serviço recebe o valor e decide
+const chamado = await buscarChamado(id);                       // acesso a dados
+const prazo = calcularPrazoDoChamado(chamado.abertoEm, {      // serviço puro
+  prioridade: chamado.prioridade,
+});
+```
 
 Para projeto N1 de duas telas, `lib/servicos/` pode não existir: a regra é a direção da
 dependência, não o número de pastas.
@@ -59,8 +79,31 @@ em algum template ou referência desta skill:
 | **Variantes** | Classes do Tailwind condicionais espalhadas | `cva` com variantes nomeadas ([stack-nextjs-vercel.md](stack-nextjs-vercel.md) §5) |
 
 Herança de classe para reaproveitar comportamento de interface não entra: em React, a
-resposta é composição. Singleton guardando estado entre requisições também não: no
-serverless da Vercel não há estado entre invocações.
+resposta é composição.
+
+Singleton ou variável de módulo guardando **dado de requisição** também não, e o motivo é
+o contrário do que parece: o estado **existe** e é **compartilhado**. Uma instância de
+função é reaproveitada entre invocações e atende requisições concorrentes; o escopo de
+módulo no servidor é memória do processo inteiro, não da requisição. A regra
+`server-no-shared-module-state` da skill de React da Vercel (arquivo
+`rules/server-no-shared-module-state.md`, lido em 2026-11-28 no commit `5a37a63` de
+`vercel-labs/agent-skills`) descreve o custo: condição de corrida e o dado de um usuário
+aparecendo na resposta de outro.
+
+```ts
+// ❌ variável de módulo com dado da requisição: vaza entre usuários concorrentes
+let usuarioAtual: Usuario | null = null;
+export async function carregar() { usuarioAtual = await obterUsuario(); }
+
+// ✅ o dado da requisição viaja por argumento (ou é lido de novo em cada função)
+export async function carregar() {
+  const usuario = await obterUsuario();
+  return montarPainel(usuario);
+}
+```
+
+Em escopo de módulo só cabe o que é igual para todo mundo: constante, configuração
+validada, cliente sem sessão.
 
 ---
 
@@ -85,8 +128,9 @@ serverless da Vercel não há estado entre invocações.
 
 ## 4. Desempenho é parte da qualidade
 
-As regras da Vercel em `vercel-react-best-practices` são ordenadas por impacto; as duas
-primeiras categorias são cascatas e tamanho de bundle. Neste stack, isso significa:
+As regras da skill de boas práticas de React da Vercel (`react-best-practices` no plugin,
+`vercel-react-best-practices` avulsa) são ordenadas por impacto; as duas primeiras
+categorias são cascatas e tamanho de bundle. Neste stack, isso significa:
 
 ```ts
 // ❌ três buscas independentes em série: a página espera a soma
@@ -94,13 +138,18 @@ const usuario = await buscarUsuario(id);
 const chamados = await listarChamados(id);
 const avisos = await listarAvisos();
 
-// ✅ em paralelo: a página espera a mais lenta
+// ✅ em paralelo, pelo cliente do Supabase (via 1): a página espera a mais lenta
 const [usuario, chamados, avisos] = await Promise.all([
   buscarUsuario(id),
   listarChamados(id),
   listarAvisos(),
 ]);
 ```
+
+**A ressalva.** O `Promise.all` vale para o cliente do Supabase (a via 1 de
+[sql-e-acesso-a-dados.md](sql-e-acesso-a-dados.md)), em que cada busca é uma requisição
+HTTP independente. Na **conexão direta** com o driver `postgres` (a via 2), não dispare
+consultas em paralelo: elas vão em série ou, melhor, viram uma consulta só.
 
 - **Server Component por padrão**, `'use client'` só na folha que precisa de estado ou
   evento (R8): todo componente cliente é JavaScript que o celular do usuário baixa.
@@ -109,9 +158,11 @@ const [usuario, chamados, avisos] = await Promise.all([
 - **`select` com as colunas usadas**, nunca `select('*')` numa tabela que vai crescer;
   paginação com limite; índice para todo filtro frequente
   (`supabase-postgres-best-practices`, categorias de consulta e de schema).
-- **Política de RLS que não custa uma subconsulta por linha**: `(select auth.uid())` em vez
-  de `auth.uid()` direto, como manda a referência `security-rls-performance` da skill do
-  Supabase.
+- **Política de RLS que não chama a função a cada linha**: escreva `(select auth.uid())` em
+  vez de `auth.uid()` direto. Solta na política, a função é chamada uma vez por linha;
+  envolvida numa subconsulta, é avaliada uma vez por consulta e o resultado é
+  reaproveitado. É o que manda a referência `security-rls-performance` da skill
+  `supabase-postgres-best-practices` (1.1.1, lida em 2026-11-28).
 - **Imagem com `next/image`** e tamanho declarado; fonte com `next/font`.
 
 Antes de otimizar o que não foi medido, meça: o orçamento de desempenho e as métricas estão
@@ -122,9 +173,9 @@ guiada por métricas reais do projeto publicado é o `vercel-optimize`, depois d
 
 ## 5. O teste isolado é do desenvolvedor
 
-O desenvolvedor entrega a mudança **com** os testes unitários dela, no mesmo commit. O teste
-de integração e o E2E são do QA (R19), justamente para não serem escritos com a mesma
-premissa do código.
+O desenvolvedor entrega a mudança **com** os testes unitários dela: cada commit pequeno
+leva o teste do que mudou. O teste de integração e o E2E são do QA (R19), justamente para
+não serem escritos com a mesma premissa do código.
 
 ```ts
 // tests/unit/prazo.test.ts (Vitest)
@@ -153,20 +204,22 @@ describe('calcularPrazoDoChamado', () => {
 - **Sem banco, sem rede.** O que precisa do Supabase é teste de integração, do QA.
 
 ```bash
-npx tsc --noEmit && npm run lint && npm test
+npx tsc --noEmit && npm run lint && npm test   # npm test roda só tests/unit
+npm run test:integration                       # do QA: tests/integration, com o Supabase local
 ```
 
 ---
 
 ## 6. Checklist do revisor de código
 
-- [ ] A dependência entre camadas aponta para dentro; componente não importa `lib/db.ts`
+- [ ] Camadas na direção tela → ação → (serviço puro | acesso a dados); componente não importa `lib/db.ts`, serviço não importa `next/*`, `@supabase/*` nem `lib/db.ts`
+- [ ] Nenhum dado de requisição em variável de módulo
 - [ ] Todo padrão de projeto usado resolve um problema que o código tem
 - [ ] Nomes no idioma do domínio, funções com uma tarefa, sem número mágico
 - [ ] Nenhum `any` sem motivo escrito; tipos do banco gerados
 - [ ] Nenhum `catch` vazio; erro genérico para o usuário, detalhe no log
-- [ ] Buscas independentes em `Promise.all`; `'use client'` só nas folhas
+- [ ] Buscas independentes pelo cliente do Supabase em `Promise.all` (na conexão direta, em série ou numa consulta só); `'use client'` só nas folhas
 - [ ] `select` com colunas explícitas, paginação e índice nos filtros frequentes
-- [ ] Teste unitário do desenvolvedor no mesmo commit, determinístico, com o RF no nome
+- [ ] Teste unitário do desenvolvedor junto da mudança, determinístico, com o RF no nome
 - [ ] TSDoc nas exportações públicas que mudaram
 - [ ] Achados reportados como `arquivo:linha`, com o porquê e a forma correta; o revisor não reescreve

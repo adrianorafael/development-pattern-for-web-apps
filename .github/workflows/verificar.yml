@@ -1,0 +1,61 @@
+# Verifica a própria skill a cada push e a cada pull request.
+#
+# O repositório não tem build: o que pode quebrar são os scanners, os hooks, as contagens
+# que se repetem em vários documentos e os arquivos estruturados. Este workflow roda o
+# mesmo bloco "Verificando uma mudança" do AGENTS.md, para que a conferência não dependa
+# de alguém lembrar de rodá-la antes do push.
+#
+# Só leitura: não publica nada e não precisa de segredo.
+
+name: Verificar a skill
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scanners e hooks contra exemplos bons e ruins
+        run: bash tests/scanners.sh
+
+      - name: Varredura da árvore (segredos, SQL injection, linguagem)
+        run: |
+          S=skills/development-pattern-for-web-apps/assets/scripts
+          bash "$S/scan-secrets.sh"
+          bash "$S/scan-sql-injection.sh"
+          bash "$S/scan-linguagem.sh"
+
+      - name: Contagens, versão, orçamento do SKILL.md, papéis e links
+        run: bash tests/consistencia.sh
+
+      - name: Arquivos estruturados
+        run: |
+          python3 -c "import json;json.load(open('.claude-plugin/plugin.json'));json.load(open('.claude-plugin/marketplace.json'))"
+          python3 - <<'PY'
+          import sys
+          try:
+              import yaml
+          except ImportError:
+              print('PyYAML ausente no runner: conferência de YAML pulada.')
+              sys.exit(0)
+          for caminho in ('.github/workflows/pages.yml', '.github/workflows/verificar.yml',
+                          'skills/development-pattern-for-web-apps/assets/templates/dependabot.yml.template'):
+              yaml.safe_load(open(caminho, encoding='utf-8'))
+          PY
+
+      - name: Nenhuma atribuição de IA no histórico (R18)
+        run: |
+          if git log --format='%H %s%n%b' | grep -inE 'co-authored-by:.*(claude|anthropic|copilot|gpt)|^claude-session:|generated with \['; then
+            echo "Há atribuição de IA em mensagem de commit."
+            exit 1
+          fi

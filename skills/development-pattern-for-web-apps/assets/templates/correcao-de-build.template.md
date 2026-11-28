@@ -30,7 +30,7 @@ Cite o **trecho exato**, sanitizado. Nunca parafraseie, nunca cole o log inteiro
 Obtido com:
 
 ```bash
-vercel inspect <url> --logs --token "$VERCEL_TOKEN" > /tmp/build.log 2>&1
+vercel inspect <url> --logs > /tmp/build.log 2>&1   # o CLI lê VERCEL_TOKEN do ambiente; nunca --token
 tail -60 /tmp/build.log
 ```
 

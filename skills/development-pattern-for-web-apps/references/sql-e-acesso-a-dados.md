@@ -5,17 +5,24 @@
 > Um XSS afeta uma sessão. Um SQL injection afeta a base inteira.
 
 Stack deste padrão: Next.js (App Router) na Vercel, **Supabase** (Postgres) contratado pelo
-Marketplace da Vercel. Versões conferidas em 2026-10-10: `@supabase/supabase-js` 2.117.3
-(com `@supabase/postgrest-js` 2.117.3), `@supabase/ssr` 0.12.7, `postgres` 3.4.9,
-`drizzle-orm` 0.45.4, `@prisma/client` 7.10.0. Os comportamentos de banco foram testados em
-Postgres 17.11 e, os da API REST, em PostgREST 16.4 (imagens oficiais do Docker), com um
-schema `auth` mínimo no lugar do Supabase real.
+Marketplace da Vercel. As citações de arquivo e de linha e os testes deste documento foram
+feitos em 2026-10-10 com `@supabase/supabase-js` 2.117.3 (com `@supabase/postgrest-js`
+2.117.3), `@supabase/ssr` 0.12.7, `postgres` 3.4.9, `drizzle-orm` 0.45.4 e `@prisma/client`
+7.10.0, e valem para essas versões: não foram relidos depois. Os comportamentos de banco
+foram testados em Postgres 17.11 e, os da API REST, em PostgREST 16.4 (imagens oficiais do
+Docker), com um schema `auth` mínimo no lugar do Supabase real.
+
+Fotografia do registro em 2026-11-28 (`npm view`): `@supabase/supabase-js` 2.119.2,
+`@supabase/ssr` 0.12.7, `drizzle-orm` 0.45.4, `@prisma/client` 7.10.1 e `postgres` **4.1.1**.
+O driver `postgres` mudou de major depois dos testes: tudo o que este documento afirma sobre
+ele (`sql.unsafe`, `sql.begin`, `sql(coluna)`, `prepare: false`, `bigint` como string) foi
+conferido na 3.4.9 e **não** na 4.x. Antes de instalar a 4, leia as notas de versão e o
+`types/index.d.ts` dela (R4); até lá, mantenha o major 3 no `package.json`
+(`"postgres": "^3.4.9"`).
 
 ---
 
 ## Em resumo: a regra que mais importa
-
-O texto que o `SKILL.md` trazia como "R5, na prática", mantido aqui como a primeira coisa a ler.
 
 SQL injection é a falha desta lista que transforma um projeto pessoal em um incidente de
 dados de terceiros. A causa é única: dado do usuário virando parte do texto do comando,
@@ -24,23 +31,27 @@ seja SQL, seja o filtro que o cliente do Supabase manda para a API.
 ```ts
 // ❌ NUNCA. Nem "só nesse caso". Nem "o campo é numérico". Nem "é área logada".
 await supabase.from('chamados').select().or(`titulo.ilike.%${busca}%,status.eq.${status}`);
-await sql.unsafe(`SELECT * FROM chamados WHERE usuario_id = '${id}'`);
+await sql.unsafe(`SELECT * FROM public.chamados WHERE usuario_id = '${id}'`);
 
-// ✅ O dado viaja como argumento de método tipado, ou por parâmetro vinculado.
+// ✅ As mesmas duas consultas. O dado viaja como argumento de método tipado, ou por
+//    parâmetro vinculado, e as colunas são escritas uma a uma.
 await supabase.from('chamados').select('id, titulo, status')
   .eq('status', status).ilike('titulo', `%${escaparLike(busca)}%`);
-const pedidos = await sql`SELECT * FROM pedidos WHERE cliente_id = ${id}`;
+await sql`SELECT id, titulo, status FROM public.chamados WHERE usuario_id = ${id}`;
 ```
 
 O que não pode ser parametrizado (tabela, coluna, `ASC`/`DESC`) sai de **allowlist**, com a
-exceção declarada por `scan-sql:allow`. E a camada que segura o que escapar é a RLS em toda
-tabela (R7); o SQL direto com `POSTGRES_URL` não passa por ela. Detalhes, `LIKE`, `IN`,
-transações, `.rpc()` e `security definer`:
-as seções abaixo.
+exceção declarada por `scan-sql:allow` (seção 11). E a camada que segura o que escapar é a
+RLS em toda tabela (R7); o SQL direto com `POSTGRES_URL` não passa por ela. `escaparLike` é
+o helper de `lib/db.ts` (seção 3). `LIKE`, `IN`, transações, `.rpc()` e `security definer`
+estão nas seções abaixo.
 
 ```bash
-bash <caminho-da-skill>/assets/scripts/scan-sql-injection.sh
+bash scripts/scan/scan-sql-injection.sh
 ```
+
+Os scanners são copiados da skill para `scripts/scan/` do app na Fase 0
+([bootstrap-do-ambiente.md](bootstrap-do-ambiente.md)).
 
 ---
 
@@ -99,8 +110,33 @@ e [/postgres-js](https://supabase.com/docs/guides/database/postgres-js), conferi
 2026-10-10): o pooler em modo transação é o indicado "for serverless and edge functions";
 "Transaction mode does not support prepared statements", daí o `prepare: false`; e o
 `postgres.js` faz pipelining por padrão, o que, no pooler em modo transação, "can hang
-queries or return mismatched rows". Por precaução, não dispare várias consultas em paralelo
-(`Promise.all`) por esta via.
+queries or return mismatched rows".
+
+**`Promise.all` depende da via.** Com o **cliente do Supabase (via 1)** ele é bem-vindo: cada
+chamada é uma requisição HTTP independente, e duas leituras que não dependem uma da outra
+devem ir em paralelo ([codigo-limpo-e-padroes.md](codigo-limpo-e-padroes.md)). Na **conexão
+direta (via 2)**, não: as consultas vão em série (um `await` depois do outro) ou viram uma
+consulta só.
+
+```ts
+// ✅ via 1: requisições HTTP independentes, em paralelo
+const [chamados, perfil] = await Promise.all([
+  supabase.from('chamados').select('id, titulo').eq('usuario_id', usuarioId),
+  supabase.from('perfis').select('nome').eq('id', usuarioId).maybeSingle(),
+]);
+
+// ❌ via 2: duas consultas em paralelo na conexão direta, pelo pooler em modo transação
+const [abertos, fechados] = await Promise.all([
+  sql`SELECT count(*)::int AS total FROM public.chamados WHERE status = 'aberto'`,
+  sql`SELECT count(*)::int AS total FROM public.chamados WHERE status = 'fechado'`,
+]);
+
+// ✅ via 2: uma consulta só (ou duas, em série)
+const totais = await sql`
+  SELECT status, count(*)::int AS total FROM public.chamados
+  WHERE status IN ('aberto', 'fechado') GROUP BY status
+`;
+```
 
 `@vercel/postgres` está **depreciado** (o próprio `npm view` avisa): não use em projeto novo.
 
@@ -166,8 +202,9 @@ isso como defesa: a próxima pessoa a mexer no código tira o `.eq()`.
 O valor de `.ilike()` é um **padrão**: `%` e `_` do usuário viram curingas, e o PostgREST
 ainda troca **todo** `*` por `%` (código-fonte, `src/library/PostgREST/Query/SqlFragment.hs`,
 função `star`: `if c == '*' then '%'`). Isso não derruba o banco, mas transforma
-`buscar("%")` numa listagem de tudo e permite enumeração. O SKILL.md usa este helper; ele
-mora em `lib/db.ts`:
+`buscar("%")` numa listagem de tudo e permite enumeração. O helper mora em `lib/db.ts`
+([`../assets/templates/db.ts.template`](../assets/templates/db.ts.template)), e é a única
+receita de escape de `LIKE` desta skill:
 
 ```ts
 /** Escapa \, % e _ para busca literal. O `*` não tem como ser literal no PostgREST: vira `_`. */
@@ -186,14 +223,15 @@ padrão. Testado contra PostgREST 16.4:
 | `a*b` | "a_b", "axb", "a*b" | os três (o `*` virou `_`, um caractere qualquer) |
 
 Busca que precisa tratar `*` como texto vai por função SQL (abaixo), onde o `*` não tem
-significado especial.
+significado especial. A troca de `*` por `_` existe **por causa do PostgREST (via 1)**; o
+que ela faz quando o mesmo helper é usado no SQL direto está na seção 5.
 
 ### `.textSearch()`: use `type: 'websearch'` com entrada crua
 
 O `.d.ts` (linha 3086) diz que o tipo `websearch` usa `websearch_to_tsquery`, que "will
 never raise syntax errors, which makes it possible to use raw user-supplied input". Os
 outros tipos esperam sintaxe de `tsquery`: entrada crua gera erro, e erro devolvido ao
-usuário vaza estrutura (seção 9).
+usuário vaza estrutura (seção 10).
 
 ```ts
 // ✅
@@ -278,7 +316,7 @@ mesma transação.
 
 O cliente devolve `{ data, error }` em vez de lançar. `error.message` traz o texto do
 Postgres ("new row violates row-level security policy for table \"chamados\""): registre
-no log e devolva mensagem genérica (seção 9). E confira `error` **sempre**: um `.select()`
+no log e devolva mensagem genérica (seção 10). E confira `error` **sempre**: um `.select()`
 bloqueado pela RLS devolve `[]` sem erro, e um `.update()` em linha alheia também. Para a
 tela, "nenhuma linha" e "não é sua" têm de parecer a mesma coisa.
 
@@ -359,7 +397,19 @@ await sql`
 
 O `'\\'` dentro do template vira `'\'` no SQL (o driver usa as strings já interpretadas).
 Testado: `buscar("100%")` acha só "100% pronto", não "100 pronto". Pela via 1, é o
-`.ilike()` com `escaparLike` da seção 3.
+`.ilike()` com `escaparLike` da seção 3, sem `ESCAPE`: no método do cliente não há onde
+declarar a cláusula, e o escape padrão do `LIKE` do Postgres já é a barra invertida.
+
+**O `*` na via 2.** No SQL direto o asterisco é um caractere comum, mas o `escaparLike` o
+troca por `_` mesmo assim (a troca foi feita para o PostgREST). Efeito: por esta via, a busca
+por `a*b` casa também `axb`. É uma busca mais larga que o pedido, nunca injeção. Se o
+asterisco literal importa numa consulta da via 2, escape ali só os três caracteres do `LIKE`,
+sem a troca:
+
+```ts
+// ✅ Via 2, quando o `*` precisa ser procurado como texto: só \, % e _ são escapados.
+const padraoLiteral = `%${termo.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+```
 
 ### `IN (...)`, o array inteiro como um parâmetro
 
@@ -369,12 +419,15 @@ await sql.unsafe(`SELECT id, titulo FROM public.chamados WHERE id IN (${ids.join
 ```
 
 ```ts
-// ✅ Via 1: .in() leva o array como valor.
-await supabase.from('chamados').select('id, titulo').in('id', validos);
+// Antes das duas vias: só ids que são inteiros positivos; lista vazia nem vai ao banco.
+const validos = ids.filter((id) => /^\d{1,15}$/.test(id));
+if (validos.length === 0) return [];
+
+// ✅ Via 1: .in() leva o array como valor (e o dono continua na consulta).
+await supabase.from('chamados').select('id, titulo')
+  .eq('usuario_id', usuarioId).in('id', validos.map(Number));
 
 // ✅ Via 2: um único parâmetro do tipo array.
-const validos = ids.filter((id) => /^\d{1,18}$/.test(id));
-if (validos.length === 0) return [];
 await sql`
   SELECT id, titulo FROM public.chamados
   WHERE usuario_id = ${usuarioId} AND id = ANY(${validos}::bigint[])
@@ -382,7 +435,9 @@ await sql`
 ```
 
 O texto da query fica `id = ANY($2::bigint[])` com qualquer quantidade de ids: nada do
-usuário chega ao comando, e o plano da consulta não muda com o tamanho da lista.
+usuário chega ao comando, e o plano da consulta não muda com o tamanho da lista. O teto de
+15 dígitos é o do `listarPorIds` do `db.ts.template`: mantém o id dentro do inteiro seguro
+do JavaScript, que a via 1 usa como `number`.
 
 ### `ORDER BY` dinâmico e paginação: allowlist, sempre
 
@@ -671,7 +726,8 @@ create index if not exists idx_chamados_usuario_data on public.chamados (usuario
 - **`atualizado_em` por gatilho**: Postgres não tem `ON UPDATE CURRENT_TIMESTAMP`.
 - **Função com `set search_path = ''`**, inclusive as de gatilho.
 - **Nada de `select *` nem `.select()` sem colunas em código de produção.** Liste as
-  colunas: assim uma coluna nova não vaza para uma tela.
+  colunas: assim uma coluna nova não vaza para uma tela. Os `SELECT *` e `.select()` deste
+  documento só aparecem em exemplo marcado com ❌.
 
 Toda mudança de schema depois da primeira é uma migração versionada, compatível com o
 código anterior: [migracoes-e-rollback.md](migracoes-e-rollback.md) (R10).
@@ -738,14 +794,16 @@ Qualquer outro caso é concatenação, e concatenação é injeção esperando a
 ## 12. Checklist antes do push
 
 ```bash
-bash skills/development-pattern-for-web-apps/assets/scripts/scan-sql-injection.sh
+bash scripts/scan/scan-sql-injection.sh
 ```
 
 - [ ] Nenhum `${}` dentro de template literal passado a `.or(`, `.filter(`, `.not(`,
       `sql.unsafe(`, `pool.query(`, `client.query(`, `$queryRawUnsafe(` ou `sql.raw(`.
       Dentro de template **tag** (`` sql`...` ``, `` prisma.$queryRaw`...` ``) pode.
 - [ ] Busca de texto pelo cliente com ``.ilike(coluna, `%${escaparLike(termo)}%`)``, ou por
-      `.rpc()`; `.textSearch()` com `type: 'websearch'`.
+      `.rpc()`; `.textSearch()` com `type: 'websearch'`. No SQL direto, o mesmo helper e
+      `ESCAPE '\\'` declarado.
+- [ ] Nenhum `Promise.all` com consultas da via 2 (`sql`); com o cliente do Supabase, pode.
 - [ ] `.order()` e qualquer identificador dinâmico vêm de allowlist, com valor padrão.
 - [ ] Funções SQL sem `EXECUTE` montado por concatenação; `security definer` só quando
       preciso, com `set search_path = ''`, `auth.uid()` conferido dentro e `execute`

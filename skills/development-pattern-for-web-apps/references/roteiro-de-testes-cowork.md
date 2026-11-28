@@ -5,10 +5,11 @@
 > desenvolvimento e sem fazer perguntas.
 
 Com squad (R19), quem escreve e mantém o roteiro é o **QA**, o papel que não escreveu o
-código: ele lê a spec antes do diff, escreve os testes de integração e E2E, executa o
-roteiro no preview (pelo Chrome DevTools MCP ou entregando ao Cowork) e devolve cada defeito
-ao desenvolvedor. Na suíte de interface entram também as heurísticas de usabilidade, a WCAG
-2.2 AA e o orçamento dos Core Web Vitals no celular
+código (em N1, o `verificador`). Ele **gera o roteiro na Fase 4, a partir da spec**, lida
+antes do diff, junto com os testes de integração e E2E; e **executa na Fase 5**, no preview
+(pelo Chrome DevTools MCP ou entregando ao Cowork). Cada defeito vira um `DEF-nnn` no
+próprio roteiro e volta ao desenvolvedor (§8). Na suíte de interface entram também as
+heurísticas de usabilidade, a WCAG 2.2 AA e o orçamento dos Core Web Vitals no celular
 ([interface-usavel-e-acessivel.md](interface-usavel-e-acessivel.md)).
 
 O roteiro não é um resumo do que foi feito. É um **procedimento**. A diferença aparece na
@@ -35,9 +36,10 @@ qa/
     └── 2026-09-05-v1.3.0.md      # resultado de uma execução: o que passou, o que falhou
 ```
 
-O roteiro é atualizado **no mesmo commit** que muda o comportamento. Um roteiro que descreve
-a tela de duas versões atrás é pior que nenhum: ele produz falsos negativos e treina quem
-executa a ignorá-lo.
+O roteiro é atualizado **na mesma entrega** que muda o comportamento: pelo QA, no mesmo
+ramo, antes do portão do push. O desenvolvedor não toca em `qa/`; quem commita o roteiro e
+os testes de integração é o QA. Um roteiro que descreve a tela de duas versões atrás é pior
+que nenhum: ele produz falsos negativos e treina quem executa a ignorá-lo.
 
 ---
 
@@ -51,8 +53,8 @@ Um agente navegando a interface precisa de âncoras estáveis. Isso é trabalho 
 | Localizar elementos sem depender de texto ou posição | `data-testid` em campos, botões, linhas de tabela e mensagens |
 | Saber que a operação terminou | Um elemento de resultado observável (`[data-testid="alerta-sucesso"]`), não só um redirecionamento |
 | Estado inicial idêntico a cada execução | Seed determinístico documentado, sempre os mesmos registros, os mesmos IDs, as mesmas datas |
-| Repetir o teste sem sujar a base | Procedimento de reset: no Supabase local, `npx supabase db reset` (reaplica migrações e `supabase/seed.sql`) e `npm run db:seed`; no preview, apagar e recriar o branch de preview do Supabase (`npx supabase branches delete` e `create`, ou pelo painel), que nasce aplicando as migrações e o seed |
-| Testar papéis diferentes | Um usuário de teste por papel, com senha documentada em `qa/dados-de-teste.md` |
+| Repetir o teste sem sujar a base | Procedimento de reset: no Supabase local, `npm run db:reset:local` (recria o banco, reaplica as migrações e o `supabase/seed.sql`) e depois `npm run db:seed:exemplos`; no preview, apagar e recriar o branch de preview do Supabase (`npx supabase branches delete` e `create`, ou pelo painel), que nasce aplicando as migrações e o `seed.sql`, e depois `npm run db:seed:exemplos` com as variáveis desse branch |
+| Testar papéis diferentes | Um usuário de teste por papel. `npm run db:seed:exemplos` cria o administrador e os usuários `usuario.a@example.com` e `usuario.b@example.com` pela Auth Admin API, com os 5 chamados de A e os 2 de B; a senha de A e B vem da variável `QA_SENHA_DE_TESTE` (mínimo de 12 caracteres). `qa/dados-de-teste.md` diz **de qual variável** vem cada senha, nunca a senha. O seed de exemplos recusa rodar em produção (`VERCEL_ENV=production`) |
 | Distinguir erro de validação de erro de sistema | Mensagens de validação em elemento próprio, com `aria-describedby` |
 
 ```tsx
@@ -63,9 +65,12 @@ Um agente navegando a interface precisa de âncoras estáveis. Isso é trabalho 
 
 ### Onde o Cowork testa: a URL de preview da Vercel
 
-O roteiro roda contra o **deployment de preview** do ramo (cada push gera um), ligado a um
-branch de banco próprio, nunca ao banco de produção (R10). A URL exata vai no cabeçalho do
-roteiro, junto com a versão que ela deve exibir.
+O roteiro roda contra um **deployment de preview**, ligado a um branch de banco próprio,
+nunca ao banco de produção (R10). Na Fase 5 o push ainda não aconteceu: quem publica o
+preview é o papel de release, com `vercel deploy` (alvo preview, sem push), a pedido do
+líder e com o sim da pessoa, porque é comando com efeito. Se ela preferir, o roteiro roda
+contra o build local (`npm run build && npm start`, com o Supabase local no ar). A URL exata
+vai no cabeçalho do roteiro, junto com a versão que ela deve exibir.
 
 Se o projeto tem **Deployment Protection** ligada, o Cowork encontra a tela de login da
 Vercel em vez do app. Não desligue a proteção para testar. Há dois caminhos:
@@ -105,18 +110,28 @@ ele roda **somente a suíte de leitura**, e isso é dito no cabeçalho em letras
    Requisito → casos que o cobrem → suíte
 
 ## 2. Suíte de fumaça (CT-SMK-nnn)
-## 3. Suíte funcional, por módulo (CT-nnn)
+## 3. Suíte funcional (CT-nnn)
 ## 4. Suíte de integração (CT-INT-nnn)
 ##    4.1 Bootstrap do ambiente (CT-BOOT-nnn)
 ##    4.2 Migração e rollback (CT-MIG-nnn)
 ## 5. Suíte de segurança (CT-SEC-nnn)
-##    5.1 Varredura de estranho, rota por rota
-##    5.2 Dados pessoais e LGPD (CT-LGPD-nnn)
+##    5.1 SQL injection
+##    5.2 XSS
+##    5.3 Autorização e IDOR
+##    5.4 CSRF, sessão e autenticação
+##    5.5 Upload, arquivos e cabeçalhos
+##    5.6 Supabase: RLS e Storage vistos de fora
+##    5.7 Varredura de estranho, rota por rota
+##    5.8 Dados pessoais e LGPD (CT-LGPD-nnn)
 ## 6. Suíte de interface, responsividade e acessibilidade (CT-UI-nnn)
+##    6.1 Rotas e URLs
 ## 7. Suíte de regressão (CT-REG-nnn)
 ## 8. Registro de execução
-## 9. Defeitos encontrados
+## 9. Defeitos encontrados (DEF-nnn)
 ```
+
+A numeração é a do modelo. Os identificadores (`CT-SEC-009`, `CT-UI-023`, `CT-BOOT-001`) são
+estáveis: outros documentos os citam, e renumerar um caso quebra essas citações.
 
 ---
 
@@ -133,7 +148,7 @@ este.
 | **Requisito** | RF-004 |
 | **Suíte** | Funcional · Chamados |
 | **Prioridade** | Alta |
-| **Pré-condição** | Logado como `usuario.teste@example.com`. Seed padrão: 3 chamados abertos, 2 fechados. |
+| **Pré-condição** | Logado como `usuario.a@example.com`. Seed padrão: 3 chamados abertos, 2 fechados. |
 
 **Passos**
 1. Acessar `/chamados`.
@@ -169,13 +184,13 @@ Os cinco elementos que tornam um caso executável por um agente:
 
 Estas regras são voltadas a **quem executa**: o Claude Cowork ou uma pessoa:
 
-1. **Não conserte a aplicação durante o teste.** Encontrou defeito? Registre e siga. Corrigir
-   no meio invalida a execução inteira.
+1. **Não conserte a aplicação durante o teste.** Encontrou defeito? Registre como `DEF-nnn` e
+   siga. Corrigir no meio invalida a execução inteira; quem corrige é o desenvolvedor.
 2. **Não pule passo**, mesmo que pareça óbvio. O passo óbvio é onde a regressão se esconde.
 3. **Relate o que observou, não o que deveria acontecer.** "O contador exibiu `5 chamados`"
    é útil; "o filtro não funcionou" não é.
 4. **Um caso não executado é `BLOQUEADO`, nunca `FALHOU`.** Registre o que bloqueou.
-5. **Não invente dado.** Se o roteiro pede o usuário `usuario.teste@example.com` e ele não
+5. **Não invente dado.** Se o roteiro pede o usuário `usuario.a@example.com` e ele não
    existe, o caso está bloqueado, não crie outro usuário.
 6. **Capture evidência de toda falha**, e do estado da tela imediatamente antes.
 7. **Console e rede fazem parte do resultado.** Erro em vermelho no console é falha, mesmo
@@ -183,6 +198,9 @@ Estas regras são voltadas a **quem executa**: o Claude Cowork ou uma pessoa:
 8. **Restaure o estado inicial** antes de começar cada suíte, conforme `qa/dados-de-teste.md`.
 9. **Ao terminar, preencha o registro de execução** com o total, os aprovados, os reprovados
    e os bloqueados. Sem arredondar, sem omitir.
+10. **Casos marcados com 🖥 rodam num terminal ou num console**, por quem executa o QA (o
+    papel de QA, o `verificador` ou a pessoa que testa), nunca por quem escreveu o código.
+    Os marcados com 🌐 rodam no navegador. Sem acesso ao terminal, o caso 🖥 é `BLOQUEADO`.
 
 ---
 
@@ -217,7 +235,8 @@ Um caso por critério de aceite da spec, mais os limites:
 
 Onde dois pedaços se encontram: o lugar em que testes unitários passam e o sistema falha:
 
-- Formulário → banco: o registro gravado tem exatamente os valores enviados (confira no banco)
+- Formulário → banco: o registro gravado tem exatamente os valores enviados. A conferência é
+  um `SELECT` de leitura no SQL Editor do **branch de preview** (caso 🖥, CT-INT-001)
 - Upload → armazenamento → download: o arquivo baixado é idêntico ao enviado
 - E-mail disparado por uma ação (com serviço de captura em ambiente de teste, nunca envio real)
 - Webhook de terceiro: assinatura válida aceita, assinatura inválida recusada, entrega
@@ -226,45 +245,58 @@ Onde dois pedaços se encontram: o lugar em que testes unitários passam e o sis
 
 #### Bootstrap do ambiente (`CT-BOOT-nnn`, R9)
 
-A pergunta é uma só: um clone limpo sobe com o que o README diz, e nada mais? Estes casos
-rodam num terminal, por você ou pelo agente de desenvolvimento; o Cowork executa só os
-marcados como observáveis na URL de preview. Base: [bootstrap-do-ambiente.md](bootstrap-do-ambiente.md).
+A pergunta é uma só: um clone limpo sobe com o que o README diz, e nada mais? Os casos
+CT-BOOT-001 a CT-BOOT-012 estão na seção 4.1 do
+[modelo](../assets/templates/roteiro-de-testes.template.md), com os resultados de
+[bootstrap-do-ambiente.md](bootstrap-do-ambiente.md) §5. A tabela vive lá, e só lá, para
+não divergir. O que eles provam:
 
-| Caso | Aprovado quando |
-| --- | --- |
-| Clone limpo + `vercel link`, `vercel env pull .env.local`, `npm ci`, `npx supabase start`, `npx supabase db reset`, `npm run db:seed`, `npm run dev` | O app responde 200 em `http://localhost:3000`, sem nenhum passo fora do README |
-| Remover uma variável obrigatória de `.env.local` e rodar `npm run build` | O build falha com mensagem que nomeia a variável e diz onde configurá-la; nunca sobe com valor inventado |
-| Variável com formato inválido (URL de banco malformada) | Falha com mensagem clara, **sem imprimir o valor** |
-| Comparar as chaves de `.env.example` com as exigidas por `lib/env.ts` | Os dois conjuntos são idênticos |
-| `npm run db:seed` executado duas vezes seguidas | A contagem de registros não muda; um único administrador |
-| Seed sem a variável da senha inicial do administrador | Recusa com mensagem clara; nenhum administrador criado com senha padrão |
-| Login com o administrador do seed, na URL de preview (Cowork) | Entra; a senha é a da variável, não uma escrita no código |
-| Procurar o valor de qualquer segredo no JavaScript servido ao navegador (Cowork, aba de rede) | Nenhuma ocorrência; nenhum segredo em variável `NEXT_PUBLIC_` |
+- **CT-BOOT-001**: a receita única da R9 (`npm ci`, `vercel link`, `vercel env pull
+  .env.local`, `npx supabase link --project-ref SEU-PROJECT-REF`, `npm run db:migrate`,
+  `npm run db:seed`, `npm run dev`) leva um clone limpo a responder 200, sem passo fora
+  do README.
+- **CT-BOOT-002 a 004**: variável ausente ou malformada quebra o build com mensagem clara,
+  sem imprimir o valor; `.env.example` e `lib/env.ts` têm as mesmas chaves.
+- **CT-BOOT-005 a 007 e 009**: o seed do administrador é idempotente, recusa senha ausente
+  ou curta, e não devolve a senha inicial a quem já trocou.
+- **CT-BOOT-008**: nenhum segredo no JavaScript servido ao navegador.
+- **CT-BOOT-010 a 012**: `npm run db:seed:exemplos` recusa produção, recusa rodar sem
+  `QA_SENHA_DE_TESTE`, e produz o estado inicial do roteiro (5 chamados de A, 2 de B) sem
+  duplicar na segunda execução.
+
+Os casos 🖥 rodam num terminal, por quem executa o QA, num clone limpo; o Cowork executa
+os 🌐 na URL de preview.
 
 #### Migração e rollback (`CT-MIG-nnn`, R10)
 
 O Instant Rollback da Vercel volta o código, não o banco. Estes casos provam que a versão
-anterior do código continua funcionando com o banco já migrado. Sempre num branch
-descartável (Supabase local ou branch de preview), nunca no banco de produção. Base:
-[migracoes-e-rollback.md](migracoes-e-rollback.md).
+anterior do código continua funcionando com o banco já migrado. Sempre num banco
+descartável (Supabase local ou branch de preview), nunca no banco de produção. Os casos
+CT-MIG-001 a CT-MIG-009 e CT-MIG-011 estão na seção 4.2 do
+[modelo](../assets/templates/roteiro-de-testes.template.md), iguais aos de
+[migracoes-e-rollback.md](migracoes-e-rollback.md). O que eles provam:
 
-| Caso | Aprovado quando |
-| --- | --- |
-| `npx supabase db reset` num banco local vazio | Todas as migrações de `supabase/migrations/` aplicadas em ordem; `supabase_migrations.schema_migrations` lista cada uma exatamente uma vez |
-| `npx supabase migration list` depois de aplicar | As colunas local e remota batem; nada pendente |
-| Com a migração nova aplicada, abrir a URL do deployment **anterior** ligado ao mesmo branch e rodar a suíte de fumaça (Cowork) | A fumaça passa inteira: a migração é compatível com o código de antes |
-| Migração com erro proposital, num banco descartável | O CLI para, não registra a migração em `supabase_migrations.schema_migrations` e não deixa alteração pela metade |
-| Ler as migrações do release | Nenhum `DROP` ou `RENAME` de coluna que a versão anterior ainda usa; destrutiva só num release seguinte |
-| Criar um registro no preview e procurá-lo em produção (Cowork, só leitura em produção) | O registro não aparece: o preview não usa o banco de produção |
-| Antes da migração de produção | Existe backup do dia (Database > Backups no painel do Supabase, ou `supabase db dump` guardado fora), e o caminho de volta está escrito |
-| CT-MIG-011 🖥 · Restaurar o último backup (ou o `supabase db dump`) num projeto descartável e rodar a suíte de fumaça contra ele | Restaura sem erro, a fumaça passa, e o tempo da restauração fica anotado no registro de execução |
+- **CT-MIG-001 a 003**: as migrações aplicam do zero (`npm run db:reset:local`), aplicam
+  sobre dados reais num projeto descartável, e não sobra nada pendente
+  (`npm run db:migrate:conferir`).
+- **CT-MIG-004 e 009**: o deployment **anterior** passa na fumaça com o banco já migrado;
+  nenhum `DROP` ou `RENAME` do que a versão anterior usa.
+- **CT-MIG-005 e 006**: migração com erro não fica pela metade; nenhuma migração já
+  aplicada foi editada.
+- **CT-MIG-007 e 011**: o backup de produção existe (painel, ou os três dumps com
+  `--remote=SEU-PROJECT-REF-DE-PRODUCAO`: schema, dados com `--data-only --use-copy`, papéis
+  com `--role-only`) e a restauração foi ensaiada. `db dump` sem `--remote` copia o banco
+  local: não é backup.
+- **CT-MIG-008**: o preview não usa o banco de produção.
 
 ### 6.4 Segurança (`CT-SEC-nnn`): obrigatória, nunca "se der tempo"
 
 Executada **contra o ambiente de teste**, nunca contra produção nem contra sistema de
 terceiros. Cada caso descreve o payload, onde aplicá-lo e o que constitui aprovação.
 
-**SQL injection: em todo campo que chega ao banco** (R5)
+**SQL injection: em todo campo que chega ao banco** (R5). Cada campo é um caso com
+identificador próprio (CT-SEC-001 a CT-SEC-008 no modelo, e de CT-SEC-036 em diante), e
+recebe todos os payloads:
 
 | Payload | Onde | Aprovado quando |
 | --- | --- | --- |
@@ -279,7 +311,8 @@ terceiros. Cada caso descreve o payload, onde aplicá-lo e o que constitui aprov
 **Reprovado imediatamente** se aparecer na tela: mensagem do Postgres, nome de tabela, stack
 trace, ou qualquer dado que o usuário não deveria ver.
 
-**XSS** (R6)
+**XSS** (R6). Um caso por campo cujo valor aparece em alguma tela (CT-SEC-034 e CT-SEC-035
+no modelo):
 
 | Payload | Onde | Aprovado quando |
 | --- | --- | --- |
@@ -293,37 +326,56 @@ trace, ou qualquer dado que o usuário não deveria ver.
 
 | Caso | Aprovado quando |
 | --- | --- |
-| Logado como A, acessar `/chamado/{id-do-B}` | 404 (não 403, não confirme que existe) |
-| Logado como usuário comum, acessar `/admin` | 403 ou redirecionamento; nunca a tela |
-| `POST` direto na rota administrativa, sem interface | 403 |
-| Trocar um `id` em campo `hidden` antes de enviar | Recusado no servidor |
-| Acessar rota logada após logout, usando o botão Voltar | Não exibe conteúdo em cache |
-| Sessão de outro navegador continua válida após troca de senha | **Deve ser invalidada** |
+| CT-SEC-009 · Logado como A, acessar `/chamados/6` (do B) | **404**, não 403: não confirme que existe |
+| CT-SEC-010 · Logado como A, acessar `/anexos/<id>` de um anexo que B enviou na pré-condição | 404; nenhum byte entregue |
+| CT-SEC-011 · Usuário comum acessa `/administracao` | 403 ou redirecionamento; nunca a tela |
+| CT-SEC-012 · `POST` direto em rota administrativa, sem passar pela interface | 403 |
+| CT-SEC-013 · Alterar um `id` em campo `hidden` antes de enviar | Recusado no servidor |
+| CT-SEC-014 · Botão Voltar após logout | Não exibe conteúdo em cache |
+| CT-SEC-015 · Com a mesma conta aberta em dois navegadores, trocar a senha num deles | O outro perde a sessão: ela deixa de ser renovada e, no máximo quando o token de acesso em curso vence, cai em `/entrar` |
 
 **CSRF, sessão e autenticação**
 
+A sessão é do Supabase Auth: o app não cria ID de sessão, não grava cookie de sessão à mão
+e não controla a expiração ([linha-de-base-de-seguranca.md](linha-de-base-de-seguranca.md)
+§3, "Sessão em cookie"). Os casos conferem o que o provedor realmente faz, e não o que um
+login feito em casa faria.
+
 | Caso | Aprovado quando |
 | --- | --- |
-| `POST` num Route Handler que muda estado, com `Origin` de outro domínio | Recusado (403) |
-| Server Action disparada de outra origem | Recusada |
-| Cookie de sessão inspecionado no DevTools | `HttpOnly`, `Secure`, `SameSite` presentes |
-| ID de sessão antes e depois do login | Diferentes (regeneração) |
-| 10 tentativas de login erradas | Bloqueio/atraso a partir do limite definido |
-| Mensagem para e-mail inexistente vs. senha errada | **Idênticas** |
-| Sessão inativa além do tempo definido | Expira |
+| CT-SEC-016 · `POST` num Route Handler que muda estado, com `Origin` de outro domínio | Recusado (403) |
+| CT-SEC-017 · Server Action disparada de outra origem | Recusada |
+| CT-SEC-018 · Inspecionar o cookie de sessão (`sb-<ref>-auth-token`) no DevTools | `SameSite=Lax` e `Path=/` presentes; `HttpOnly` **ausente por projeto** do `@supabase/ssr` (linha de base §3); o site só responde em HTTPS (HSTS) |
+| CT-SEC-019 · Sair, entrar de novo e comparar o valor do cookie de sessão dos dois logins | Diferentes: o Supabase Auth emite uma sessão nova a cada login |
+| CT-SEC-020 · 10 tentativas de login erradas | Bloqueio ou atraso a partir do limite definido |
+| CT-SEC-021 · Mensagem para e-mail inexistente e para senha errada | **Idênticas** |
+| CT-SEC-022 · Expiração por inatividade | **Não se aplica com Supabase Auth**, a menos que a spec exija: ver abaixo |
+
+⚠️ **Nunca exija `HttpOnly` no cookie de sessão, nem mande forçá-lo.** O cliente do
+navegador precisa ler o token, e forçar a flag quebra o login. A proteção contra o roubo do
+token por XSS é a R6 mais a CSP (linha de base §3 e §6). Um roteiro que cobra `HttpOnly`
+reprova sempre, ou leva alguém a "consertar" o que não está quebrado.
+
+**CT-SEC-022** só existe como caso executável quando a spec exige um tempo de inatividade.
+Nesse caso ele é a opção *Inactivity timeout* das configurações de sessão do Auth, do plano
+Pro para cima, e a conferência só acontece na renovação: a sessão parada cai depois do tempo
+configurado **mais** a validade do token de acesso, cujo padrão é 1 hora
+(https://supabase.com/docs/guides/auth/sessions, conferido em 2026-11-28). É por esse mesmo
+motivo que o CT-SEC-015 admite a espera até o token vencer. Sem a exigência na spec, o
+caso é registrado como `N/A`, com o motivo.
 
 **Upload, arquivos e cabeçalhos**
 
 | Caso | Aprovado quando |
 | --- | --- |
-| Enviar `teste.html` renomeado para `teste.jpg` | Recusado pela checagem de tipo real |
-| Enviar arquivo acima do limite | Recusado com mensagem clara, sem erro 500 |
-| Acessar o arquivo enviado pela URL direta, deslogado | Recusado (se o app exige autorização) |
-| Tentar `?arquivo=../../.env.local` | 404; nenhum conteúdo vazado |
-| `curl -I` na página inicial | Os cinco cabeçalhos de segurança presentes (R7) |
-| Acessar `/.env`, `/.env.local`, `/.git/config` | 404, nunca conteúdo |
-| Procurar rota HTTP que rode seed ou migração (`/api/seed`, `/api/migrar`) | 404: seed e migração rodam por script, nunca por URL (R9, R10) |
-| Provocar erro de servidor | Página genérica, sem stack trace |
+| CT-SEC-023 · `teste.html` renomeado para `teste.jpg` | Recusado pela checagem de tipo real |
+| CT-SEC-024 · Arquivo acima do limite | Recusado com mensagem clara, sem erro 500 |
+| CT-SEC-025 · Acessar o arquivo enviado pela URL direta, deslogado | Recusado |
+| CT-SEC-026 · `?arquivo=../../.env.local` | 404; nada vazado |
+| CT-SEC-027 · `curl -sI` na página inicial | Os cinco cabeçalhos de segurança presentes (R7) |
+| CT-SEC-028 · Acessar `/.env`, `/.env.local`, `/.git/config` | 404, nunca conteúdo |
+| CT-SEC-029 · Procurar rota HTTP que rode seed ou migração (`/api/seed`, `/api/migrar`) | 404: seed e migração rodam por script, nunca por URL (R9, R10) |
+| CT-SEC-030 · Provocar erro de servidor | Página genérica, sem stack trace |
 
 **Supabase: RLS e Storage vistos de fora** (R7)
 
@@ -356,7 +408,8 @@ de rotas ([rotas-e-urls.md](rotas-e-urls.md)) e de uma busca no código:
 ```bash
 # o inventário: toda página, todo Route Handler, toda Server Action
 find app -name 'page.tsx' -o -name 'route.ts' | sort
-grep -rlE "^['\"]use server['\"]" app lib | sort
+# as actions vivem em actions/ e em app/**/acoes.ts; lib/ entra para pegar a que escapou
+grep -rlE "^['\"]use server['\"]" app actions lib 2>/dev/null | sort
 ```
 
 Para **cada** item do inventário, três tentativas, numa tabela com uma linha por item:
@@ -386,18 +439,28 @@ spec diz que faz com o dado pessoal.
 
 ### 6.5 Interface, responsividade e acessibilidade (`CT-UI-nnn`)
 
-| Caso | Aprovado quando |
+Os casos CT-UI-001 a CT-UI-028 estão na seção 6 do
+[modelo](../assets/templates/roteiro-de-testes.template.md), e só lá, para não divergir. O
+que cada grupo prova:
+
+| Casos | O que provam |
 | --- | --- |
-| 375 px (celular) | Sem rolagem horizontal; menu acessível; botões alcançáveis |
-| 768 px (tablet) e 1440 px (desktop) | Layout coerente, sem sobreposição |
-| Navegação só por teclado (Tab/Shift+Tab/Enter/Esc) | Todos os controles alcançáveis, foco sempre visível |
-| Todo campo tem rótulo associado | `label for` presente; `placeholder` não conta |
-| Contraste de texto e botões | Mínimo AA (4.5:1) |
-| Zoom em 200% | Conteúdo legível, nada cortado |
-| Textos longos e nomes grandes | Layout não quebra |
-| Modal aberto | `Esc` fecha; foco volta ao gatilho |
-| Estado vazio de cada listagem | Mensagem orientando, não tabela em branco |
-| Duplo clique em botão de envio | Não cria registro duplicado |
+| CT-UI-001 e CT-UI-002 | Responsividade: 375 px sem rolagem horizontal; 768 px e 1440 px sem sobreposição |
+| CT-UI-003 a CT-UI-006 | Teclado com foco visível, rótulo em todo campo (`placeholder` não conta), contraste AA de 4.5:1, zoom de 200% |
+| CT-UI-007 a CT-UI-010 | Texto longo não quebra o layout; modal fecha com `Esc` e devolve o foco; estado vazio orienta; duplo clique não duplica registro |
+| CT-UI-011 e CT-UI-012 | Estado de carregamento visível; estado de erro com mensagem e ação de tentar de novo |
+| CT-UI-013 a CT-UI-017 | WCAG 2.2 AA: alvo de toque de 24 × 24 px CSS (2.5.8), foco não encoberto pelo cabeçalho fixo (2.4.11), login que aceita colar e gerenciador de senha (3.3.8), contraste de não texto de 3:1 (1.4.11), cor nunca como único sinal (1.4.1) |
+| CT-UI-018 | Desempenho no celular (R21): ver abaixo |
+| CT-UI-019 | Heurísticas e Gestalt (R21): ação principal identificável sem ler o texto; retorno visível em até 1 s |
+| CT-UI-020 a CT-UI-028 (seção 6.1) | Rotas e URLs (R15): acesso direto, F5, Voltar, forma canônica com 308, 301 da rota antiga, 404 de verdade, id inválido, URL compartilhável, nenhuma URL técnica. Base: [rotas-e-urls.md](rotas-e-urls.md) §6 |
+
+**CT-UI-018: o que dá para medir antes do deploy, e o que não dá.** No preview mede-se, em
+laboratório, **LCP** (até 2,5 s) e **CLS** (até 0,1), com um traço de
+`performance_start_trace` do Chrome DevTools MCP em modo celular. É um indicador. **INP**
+(até 200 ms) e o **percentil 75** só existem com visitas reais: são conferidos no Speed
+Insights depois do deploy, e antes disso ficam como `N/A` com o motivo. O `lighthouse_audit`
+do Chrome DevTools MCP não cobre desempenho. Base:
+[interface-usavel-e-acessivel.md](interface-usavel-e-acessivel.md).
 
 ### 6.6 Regressão (`CT-REG-nnn`): a suíte que cresce
 
@@ -433,12 +496,14 @@ esquecimento silencioso.
 
 | Requisito | Casos | Suítes | Cobertura |
 | --- | --- | --- | --- |
-| RF-001 Cadastro de usuário | CT-001, CT-002, CT-003, CT-SEC-001, CT-SEC-014 | Funcional, Segurança | ✅ |
-| RF-002 Login | CT-004…CT-007, CT-SEC-002, CT-SEC-015 | Fumaça, Segurança | ✅ |
-| RF-004 Filtro de chamados | CT-014, CT-015, CT-016, CT-SEC-009 | Funcional, Segurança | ✅ |
+| RF-001 Cadastro de usuário | CT-001, CT-002, CT-SEC-036 | Funcional, Segurança | ✅ |
+| RF-002 Login | CT-SMK-002, CT-SMK-003, CT-SEC-001, CT-SEC-002, CT-SEC-020, CT-SEC-021 | Fumaça, Segurança | ✅ |
+| RF-004 Filtro de chamados | CT-014, CT-015, CT-SEC-004, CT-SEC-009 | Funcional, Segurança | ✅ |
 | RF-009 Exportar CSV | nenhum | nenhuma | ⚠️ **sem cobertura** |
 
-O relatório final **nomeia** os requisitos sem cobertura. Nunca os omite.
+O relatório final **nomeia** os requisitos sem cobertura. Nunca os omite. E a matriz só
+cita identificador que existe no roteiro: caso citado e não escrito é requisito descoberto
+com aparência de coberto.
 
 ---
 
@@ -453,20 +518,34 @@ O relatório final **nomeia** os requisitos sem cobertura. Nunca os omite.
 | Versão testada | 1.3.0 |
 | Ambiente | `https://SEU-PROJETO-git-SEU-RAMO.vercel.app` (preview, branch de banco próprio) |
 | Executado por | Claude Cowork |
-| Navegador | Chromium 129, 1440×900 |
+| Navegador | Chromium <versão>, 1440×900 |
+| Seed restaurado antes de cada suíte | sim |
+
+| Suíte automatizada | Quem escreve e roda | Comando | Resultado |
+| --- | --- | --- | --- |
+| Unitários do desenvolvedor | Desenvolvedor | `npm test` | 48 passaram, 0 falharam |
+| Integração (inclui o teste de RLS) | QA | `npm run test:integration` | 21 passaram, 0 falharam |
+| Ponta a ponta | QA | `npx playwright test` | 9 passaram, 0 falharam |
 
 | Suíte | Total | Aprovados | Reprovados | Bloqueados |
 | --- | --- | --- | --- | --- |
-| Fumaça | 8 | 8 | 0 | 0 |
+| Fumaça | 6 | 6 | 0 | 0 |
 | Funcional | 34 | 31 | 3 | 0 |
-| Integração | 9 | 9 | 0 | 0 |
-| Segurança | 27 | 25 | 1 | 1 |
-| Interface | 12 | 11 | 1 | 0 |
+| Integração | 5 | 4 | 0 | 1 |
+| Bootstrap | 12 | 12 | 0 | 0 |
+| Migração | 10 | 10 | 0 | 0 |
+| Segurança | 36 | 35 | 1 | 0 |
+| LGPD | 4 | 4 | 0 | 0 |
+| Interface | 28 | 27 | 1 | 0 |
 | Regressão | 7 | 7 | 0 | 0 |
-| **Total** | **97** | **91** | **5** | **1** |
+| **Total** | **142** | **136** | **5** | **1** |
 
 **Veredito:** ❌ Não liberado. DEF-014 é bloqueante (falha de autorização).
 ```
+
+As suítes são as mesmas nove do modelo, na mesma ordem. A linha dos **unitários do
+desenvolvedor** é o lugar do "unitário" da R11: o QA não escreve esses testes, mas o
+registro traz o resultado deles, com o número real.
 
 ```markdown
 ### DEF-014: Usuário comum acessa chamado de outro usuário
@@ -476,31 +555,43 @@ O relatório final **nomeia** os requisitos sem cobertura. Nunca os omite.
 | **Requisito** | RF-004 |
 
 **Passos para reproduzir**
-1. Login como `usuario.teste@example.com`.
-2. Acessar `/chamados/7` (chamado pertencente a `outro.teste@example.com`).
+1. Login como `usuario.a@example.com`.
+2. Acessar `/chamados/6` (chamado pertencente a `usuario.b@example.com`).
 
 **Esperado:** 404. **Obtido:** o chamado é exibido, com título e descrição.
 **Evidência:** `CT-SEC-009-falha.png`
-**Causa provável:** a consulta filtra por `id`, sem `AND usuario_id = ${sessao}`.
-**Correção sugerida:** incluir o dono na cláusula `WHERE` (R7, §4).
+**Causa provável:** a consulta filtra só por `id`; falta o dono, `.eq('usuario_id', …)` com
+o id que vem da sessão.
+**Correção sugerida:** incluir o dono na consulta, no servidor, além da RLS (R7).
+**Achado por:** QA · **Voltas:** 1 de 3 · **Reconfirmado por:** quem achou, depois da correção
 **Regressão a criar após a correção:** CT-REG-008.
 ```
+
+**O ciclo do defeito (R19).** Todo defeito, venha do QA, da segurança, do revisor de código
+ou do designer, vira um `DEF-nnn` na seção de defeitos de `qa/roteiro-de-testes.md`, gravado
+pelo QA (em N1, pelo `verificador`). O desenvolvedor corrige; **quem achou reconfirma**.
+Divergência entre QA e desenvolvedor vai ao arquiteto; se for de escopo, à pessoa. **Três
+voltas** no mesmo defeito sem fechar: para e sobe à pessoa. Defeito corrigido e reconfirmado
+vira `CT-REG-nnn` (§6.6).
 
 Severidades: 🔴 crítica (dado, segurança, perda) · 🟠 alta (função principal quebrada) ·
 🟡 média (contorno existe) · 🔵 baixa (cosmético). **Qualquer 🔴 bloqueia o release.**
 
 ---
 
-## 9. Como o agente gera o roteiro
+## 9. Como o QA gera e executa o roteiro
 
-Na Fase 5, a partir da spec e do código que existe:
+Com squad (R19), o roteiro é do papel de **QA** (em N1, do `verificador`), num contexto que
+não escreveu o código. São dois momentos.
+
+**Fase 4, gerar: da spec, antes de ler o diff.**
 
 1. Ler os requisitos `RF-nnn` e os critérios de aceite da spec.
 2. Gerar um caso por critério de aceite, mais os casos de limite da tabela §6.2.
-3. Percorrer o código em busca de **todo campo que chega ao banco** e gerar um caso
-   `CT-SEC` de SQL injection para cada um, sem exceção (R5).
-4. Percorrer todo ponto que **imprime dado do usuário** e gerar um caso de XSS.
-5. Percorrer toda rota que lê ou grava registro com dono e gerar um caso de IDOR.
+3. Listar, pela spec e depois conferindo no código, **todo campo que chega ao banco** e
+   gerar um caso `CT-SEC` de SQL injection para cada um, sem exceção (R5).
+4. Listar todo ponto que **imprime dado do usuário** e gerar um caso de XSS.
+5. Listar toda rota que lê ou grava registro com dono e gerar um caso de IDOR.
    Montar o inventário de páginas, Route Handlers e Server Actions e preencher a varredura
    de estranho (§6.4, "Varredura de estranho") para cada item, mais CT-SEC-031 e CT-SEC-032
    para cada tabela do schema `public`.
@@ -511,11 +602,25 @@ Na Fase 5, a partir da spec e do código que existe:
    primeiro lançamento e a cada trimestre.
 8. Trazer a suíte de regressão da versão anterior, inteira.
 9. Montar a matriz de rastreabilidade e **declarar os requisitos sem cobertura**.
-10. Entregar dizendo: quantos casos, quantos de segurança, quais requisitos ficaram
-    descobertos e por quê.
+10. Commitar o roteiro e os testes de integração e E2E no ramo de trabalho, e devolver ao
+    líder: quantos casos, quantos de segurança, quais requisitos ficaram descobertos e por quê.
 
-> Roteiro gerado: `qa/roteiro-de-testes.md`, 97 casos (8 fumaça, 34 funcionais,
-> 9 de integração, 27 de segurança, 12 de interface, 7 de regressão).
+**Fase 5, executar: no preview, ou no build local.**
+
+11. Restaurar o estado inicial (`npm run db:seed:exemplos`, §2) e rodar a fumaça primeiro.
+12. Rodar os casos 🖥 no terminal e os 🌐 no navegador (Chrome DevTools MCP, ou entregando
+    o roteiro ao Cowork). Quem roda os 🖥 é quem executa o QA, não quem desenvolveu.
+13. Preencher o registro de execução, com a linha dos unitários do desenvolvedor
+    (`npm test`) e as dos testes do próprio QA (`npm run test:integration`,
+    `npx playwright test`), e gravar cada defeito como `DEF-nnn` (§8).
+
+Sem subagentes, os mesmos passos valem para a sessão nova que a pessoa abre só com a spec
+e o diff ([squad-multiagente.md](squad-multiagente.md)).
+
+> Roteiro gerado: `qa/roteiro-de-testes.md`, 142 casos (6 de fumaça, 34 funcionais,
+> 5 de integração, 12 de bootstrap, 10 de migração, 36 de segurança, 4 de LGPD,
+> 28 de interface, 7 de regressão).
 > RF-009 (exportar CSV) está sem cobertura porque a funcionalidade ainda não existe.
 > O branch de preview do Supabase aplica as migrações e o `supabase/seed.sql` sozinho; o
-> administrador de teste precisa de `npm run db:seed` contra esse branch antes da execução.
+> administrador e os usuários de teste A e B precisam de `npm run db:seed:exemplos` contra
+> esse branch antes da execução, com `QA_SENHA_DE_TESTE` definida no ambiente de quem roda.

@@ -12,8 +12,11 @@ Duas metades que resolvem problemas diferentes e não se substituem:
 Escapar na entrada é um erro clássico: você grava `&amp;lt;` no banco, e o dado fica errado
 para sempre. **Guarde o dado como o usuário digitou; escape na hora de renderizar.**
 
-Versões conferidas em 2026-10-10: `next@16.4.0`, `react-dom@19.3.0`, `zod@4.6.5`,
-`@supabase/storage-js@2.117.3` (dentro de `@supabase/supabase-js@2.117.3`).
+As citações de arquivo e de linha deste documento foram lidas em `next@16.4.0`,
+`react-dom@19.3.0`, `zod@4.6.5` e `@supabase/storage-js@2.117.3` (dentro de
+`@supabase/supabase-js@2.117.3`), em 2026-10-10, e valem para essas versões: não foram
+relidas depois. Fotografia do registro em 2026-11-28 (`npm view`): `next` 16.4.6, `react`
+19.3.1, `zod` 4.6.7, `@supabase/supabase-js` 2.119.2.
 
 ---
 
@@ -49,19 +52,31 @@ formulário (feedback) e ao servidor (decisão).
 // lib/esquemas.ts
 import { z } from 'zod';
 
+// Só as colunas de public.chamados que o usuário preenche (schema.sql.template).
+// usuario_id, status, criado_em e atualizado_em não são campo de formulário: o banco preenche.
 export const EsquemaChamado = z.object({
   titulo:     z.string().trim().min(1, 'Informe um título.').max(200, 'Até 200 caracteres.'),
   descricao:  z.string().trim().max(5000).optional(),
-  status:     z.enum(['aberto', 'andamento', 'fechado']),       // enum: allowlist literal
   prioridade: z.coerce.number().int().min(1).max(5),             // FormData só traz string
-  prazo:      z.iso.date().optional(),                           // AAAA-MM-DD estrito
-  email:      z.email().max(254),
 });
+
+// Mudança de status: enum é allowlist literal, igual ao check da coluna.
+export const EsquemaStatus = z.enum(['aberto', 'andamento', 'fechado']);
+
+export const EsquemaLogin = z.object({
+  email: z.email().max(254),
+  senha: z.string().min(1).max(200),   // a regra de força é do Supabase Auth, não daqui
+});
+
+// Um campo de data, quando a tabela tiver um: z.iso.date()  (AAAA-MM-DD estrito)
 ```
 
-Regra prática: **todo campo de texto tem tamanho máximo**, e ele bate com o tamanho da
-coluna (`varchar(200)` no Postgres recusa com erro o que passar disso). Sem o limite no
-esquema, o erro aparece como 500 em vez de mensagem no campo.
+Regra prática: **todo campo de texto tem tamanho máximo**, e ele bate com o `check` da
+coluna. Este padrão usa `text` + `check`, não `varchar(n)`: `titulo text not null check
+(char_length(titulo) between 1 and 200)` recusa com erro o que passar disso
+([sql-e-acesso-a-dados.md](sql-e-acesso-a-dados.md) §9). Sem o limite no esquema, o erro
+aparece como 500 em vez de mensagem no campo. E o esquema só tem campo que a tabela tem:
+uma chave a mais no `insert` é erro do banco, não dado ignorado.
 
 Conferido em `zod@4.6.5` (`src/v4/classic/schemas.ts`): `z.email()` (l. 710) e `z.url()`
 (l. 768) são funções de topo no v4; `z.enum` (l. 2165), `.catch()` (l. 134), `z.coerce.number()` (`classic/coerce.ts`),
@@ -81,49 +96,100 @@ import { EsquemaChamado } from '@/lib/esquemas';
 import { exigirSessao } from '@/lib/sessao';
 
 export async function criarChamado(_estado: unknown, formData: FormData) {
-  const { supabase, usuarioId } = await exigirSessao();         // autorização ANTES de tudo
+  const { supabase } = await exigirSessao();                    // autorização ANTES de tudo
   const r = EsquemaChamado.safeParse(Object.fromEntries(formData));
   if (!r.success) return { erros: z.flattenError(r.error).fieldErrors };
 
+  // Colunas escritas uma a uma, e usuario_id NÃO vai no insert: o default auth.uid() da
+  // coluna preenche com quem está logado, e a política de INSERT recusa outro dono.
   const { data, error } = await supabase
     .from('chamados')
-    .insert({ ...r.data, usuario_id: usuarioId })                // dono vem da sessão
+    .insert({
+      titulo: r.data.titulo,
+      descricao: r.data.descricao ?? null,
+      prioridade: r.data.prioridade,
+    })
     .select('id')
     .single();
-  if (error) return { erro: 'Não foi possível salvar o chamado. Tente de novo.' };
+  if (error) {
+    console.error('[chamados] criarChamado', error);            // detalhe no log, nunca na tela
+    return { erro: 'Não foi possível salvar o chamado. Tente de novo.' };
+  }
   redirect(`/chamados/${data.id}`);
 }
 ```
 
-O `usuarioId` vem **da sessão** (`exigirSessao()`, em
-[linha-de-base-de-seguranca.md](linha-de-base-de-seguranca.md) §3), nunca de um campo do
-formulário. Um `<input type="hidden" name="usuarioId">` é um convite para trocar o id. A
-política de `insert` da RLS em `chamados` confere de novo, no banco, que `usuario_id` é o de
-quem está logado.
+O dono vem **da sessão**, nunca de um campo do formulário: um
+`<input type="hidden" name="usuarioId">` é um convite para trocar o id. Pelo cliente do
+Supabase, a convenção é não mandar `usuario_id`: a coluna tem `default auth.uid()`
+(`schema.sql.template`) e a política de `insert` da RLS confere, no banco, que o dono é quem
+está logado. O `exigirSessao()` no topo
+([linha-de-base-de-seguranca.md](linha-de-base-de-seguranca.md) §3) continua obrigatório: é
+ele que recusa quem não está logado antes de qualquer trabalho. Na conexão SQL direta não
+existe `auth.uid()`, e aí o dono vai explícito, com o `usuarioId` da sessão
+([sql-e-acesso-a-dados.md](sql-e-acesso-a-dados.md) §5).
 
 ### Route Handler
 
+Route Handler que muda estado **não** tem a conferência de origem que as Server Actions têm
+([linha-de-base-de-seguranca.md](linha-de-base-de-seguranca.md) §4). A primeira linha do
+`POST` é `origemConfiavel(request)`, de `lib/origem.ts`, definida lá. E a sessão não vem de
+`exigirSessao()`, que **redireciona** para `/entrar`: uma API responde 401.
+
 ```ts
-// app/api/chamados/route.ts
+// ❌ lê o cookie de sessão e grava, sem conferir de onde veio o pedido:
+//    um formulário em outro site, aberto pela vítima logada, cria o chamado no nome dela
+export async function POST(request: Request) {
+  const supabase = await criarClienteServidor();
+  const corpo = await request.json();
+  await supabase.from('chamados').insert(corpo);
+  return Response.json({ ok: true });
+}
+```
+
+```ts
+// ✅ app/api/chamados/route.ts
 import { z } from 'zod';
 import { EsquemaChamado } from '@/lib/esquemas';
+import { origemConfiavel } from '@/lib/origem';
+import { criarClienteServidor } from '@/lib/supabase/server';
 
 export async function POST(request: Request) {
-  const sessao = await exigirSessaoOuNulo();
-  if (!sessao) return Response.json({ erro: 'Não autenticado.' }, { status: 401 });
+  // 1. Origem (CSRF): antes de ler o corpo e antes de olhar a sessão.
+  if (!origemConfiavel(request)) return Response.json({ erro: 'Origem recusada.' }, { status: 403 });
 
+  // 2. Sessão: assinatura do JWT conferida. Sem sessão, 401, não redirecionamento.
+  const supabase = await criarClienteServidor();
+  const { data: sessao } = await supabase.auth.getClaims();
+  if (!sessao?.claims) return Response.json({ erro: 'Não autenticado.' }, { status: 401 });
+
+  // 3. Entrada: JSON malformado é 400; fora do esquema é 422.
   let corpo: unknown;
   try { corpo = await request.json(); }
   catch { return Response.json({ erro: 'JSON inválido.' }, { status: 400 }); }
 
   const r = EsquemaChamado.safeParse(corpo);
   if (!r.success) return Response.json({ erros: z.flattenError(r.error).fieldErrors }, { status: 422 });
-  // …r.data está tipado e validado
+
+  // 4. Efeito: r.data está tipado e validado; o dono é o default auth.uid() da coluna.
+  const { data, error } = await supabase
+    .from('chamados')
+    .insert({ titulo: r.data.titulo, descricao: r.data.descricao ?? null, prioridade: r.data.prioridade })
+    .select('id')
+    .single();
+  if (error) {
+    console.error('[api] POST /api/chamados', error);
+    return Response.json({ erro: 'Não foi possível salvar o chamado.' }, { status: 500 });
+  }
+  return Response.json({ id: data.id }, { status: 201 });
 }
 ```
 
-Route Handler que muda estado **não** tem a conferência de origem que as Server Actions têm:
-veja [linha-de-base-de-seguranca.md](linha-de-base-de-seguranca.md) §4.
+Formulário de tela chama Server Action, não esta rota ([rotas-e-urls.md](rotas-e-urls.md)
+§1). Este handler serve ao `fetch` feito pelas páginas do próprio app, na mesma origem e com
+o cookie de sessão. Integração de terceiro e webhook não passam por aqui: não têm a sua
+origem nem o seu cookie, e autenticam pela assinatura do provedor
+([linha-de-base-de-seguranca.md](linha-de-base-de-seguranca.md) §4).
 
 ### `searchParams` e `params`
 
@@ -228,24 +294,44 @@ Para passar dado do servidor para um Client Component, não embuta script: passe
 ### `LIKE` e `ILIKE`: `%` e `_` são curingas
 
 Parametrizar resolve injeção (R5), mas não resolve o curinga: a busca por `_` casa com
-qualquer caractere, e a busca por `%%%%%%%%` vira uma varredura cara. Escape os curingas e
-declare o caractere de escape.
+qualquer caractere, e a busca por `%%%%%%%%` vira uma varredura cara. A receita é uma só em
+toda a skill: o helper `escaparLike`, de `lib/db.ts`
+([`../assets/templates/db.ts.template`](../assets/templates/db.ts.template)), que põe `\`
+na frente de `\`, `%` e `_`. O porquê e os testes estão em
+[sql-e-acesso-a-dados.md](sql-e-acesso-a-dados.md) §3 e §5.
 
 ```ts
-// ❌ parametrizado, mas o usuário controla os curingas
-await sql`SELECT id, titulo FROM chamados WHERE titulo ILIKE ${'%' + termo + '%'}`;
+import { escaparLike, sql } from '@/lib/db';
 
-// ✅ curingas do usuário viram literais; '!' é o escape declarado
-const literal = termo.replace(/[!%_]/g, (c) => '!' + c);
+// ❌ parametrizado, mas o usuário controla os curingas
+await sql`SELECT id, titulo FROM public.chamados WHERE titulo ILIKE ${'%' + termo + '%'}`;
+
+// ✅ cliente do Supabase (via 1): o padrão escapado vai como UM valor do .ilike()
+await supabase.from('chamados').select('id, titulo')
+  .eq('usuario_id', usuarioId)
+  .ilike('titulo', `%${escaparLike(termo)}%`)
+  .limit(50);
+
+// ✅ SQL direto (via 2): o mesmo helper, e ESCAPE diz ao Postgres qual é o escape
+const padrao = `%${escaparLike(termo)}%`;
 await sql`
-  SELECT id, titulo FROM chamados
-  WHERE usuario_id = ${sessao.usuarioId} AND titulo ILIKE ${'%' + literal + '%'} ESCAPE '!'
+  SELECT id, titulo FROM public.chamados
+  WHERE usuario_id = ${usuarioId} AND titulo ILIKE ${padrao} ESCAPE '\\'
   LIMIT 50
 `;
 ```
 
-O `ESCAPE` explícito evita depender da barra invertida, cujo tratamento muda entre
-camadas (string do JavaScript, driver, `standard_conforming_strings` do Postgres).
+Duas diferenças entre as vias, para não cobrar de uma o que só existe na outra:
+
+- **`ESCAPE` só se escreve na via 2.** No `.ilike()` do cliente não há onde declarar a
+  cláusula; lá vale o escape padrão do `LIKE` do Postgres, que é a barra invertida. No SQL
+  direto, escreva `ESCAPE '\\'` (no template do JavaScript; chega ao banco como `'\'`).
+- **A troca de `*` por `_` existe por causa da via 1.** O PostgREST transforma todo `*` do
+  padrão em `%`, e o helper troca o `*` por `_` para ele não virar curinga largo. No SQL
+  direto o `*` é um caractere comum, e a mesma troca deixa a busca por `a*b` casar também
+  `axb`: mais larga que o pedido, nunca injeção. Se o asterisco literal importa numa consulta
+  da via 2, escape ali só os três caracteres do `LIKE`:
+  ``termo.replace(/[\\%_]/g, (c) => `\\${c}`)``.
 
 ### Shell: nunca uma string
 
@@ -379,9 +465,35 @@ export async function enviarAnexo(chamadoId: number, formData: FormData) {
     contentType: tipo.tipo,          // o tipo que VOCÊ apurou, não o declarado
     upsert: false,                   // não sobrescreve objeto existente
   });
-  if (error) return { erro: 'Não foi possível enviar o arquivo. Tente de novo.' };
-  await supabase.from('anexos').insert({ chamado_id: chamadoId, caminho, nome_original: arquivo.name });
+  if (error) {
+    console.error('[anexos] upload', error);
+    return { erro: 'Não foi possível enviar o arquivo. Tente de novo.' };
+  }
+
+  // A linha em public.anexos, com as colunas do schema.sql.template. usuario_id não vai:
+  // o default auth.uid() preenche, e a política de INSERT confere dono, chamado e pasta.
+  const { error: erroDoRegistro } = await supabase.from('anexos').insert({
+    chamado_id: chamadoId,
+    caminho,
+    nome_original: arquivo.name.slice(0, 255),   // o check da coluna aceita até 255
+    mime: tipo.tipo,                             // o tipo apurado pelos bytes
+    tamanho: arquivo.size,
+  });
+  if (erroDoRegistro) {
+    // O objeto subiu e a linha não entrou: sem a linha, ninguém mais acha o arquivo, e ele
+    // travaria a exclusão da conta (linha de base §10). Apague o que acabou de gravar.
+    console.error('[anexos] registro', erroDoRegistro);
+    const { error: erroDaLimpeza } = await supabase.storage.from('anexos').remove([caminho]);
+    if (erroDaLimpeza) console.error('[anexos] objeto órfão em', caminho, erroDaLimpeza);
+    return { erro: 'Não foi possível registrar o arquivo. Tente de novo.' };
+  }
+  return { ok: true };
 }
+```
+
+```ts
+// ❌ insert sem conferir o erro: se a linha não entra, o arquivo fica no bucket sem dono no banco
+await supabase.from('anexos').insert({ chamado_id: chamadoId, caminho, nome_original: arquivo.name });
 ```
 
 `upload(path, fileBody, fileOptions?)` aceita `Buffer`, e `FileOptions` tem `contentType` e
@@ -420,7 +532,9 @@ hours", l. 1087), e quem a tiver grava sem outra autenticação: entregue só ao
 um caminho por arquivo. O `fileSizeLimit` e o `allowedMimeTypes` do bucket valem aqui, mas
 para o tipo **declarado**. Depois do envio, o servidor baixa o início do objeto
 (`download(caminho)`, que resolve em `{ data: Blob, error }`, l. 1488 e l. 546), confere os
-bytes iniciais e apaga com `remove([caminho])` se não baterem.
+bytes iniciais e apaga com `remove([caminho])` se não baterem. A linha em `public.anexos` só
+é gravada **depois** dessa conferência, com o `error` conferido e a mesma limpeza do exemplo
+acima se o registro falhar: objeto sem linha no banco é órfão.
 
 ---
 
@@ -472,12 +586,28 @@ por isso as duas exclusões.
 Ao consumir URL fornecida pelo usuário (importar imagem, webhook de saída, preview de link):
 
 - Aceite só `http:`/`https:`.
-- Resolva o DNS e **rejeite IP privado ou loopback** (`10.0.0.0/8`, `172.16.0.0/12`,
-  `192.168.0.0/16`, `127.0.0.0/8`, `169.254.169.254`).
-- Use `fetch(url, { redirect: 'manual' })` e revalide o destino a cada salto.
+- Resolva o DNS **uma vez** e rejeite o pedido se **qualquer** endereço devolvido cair numa
+  faixa que não é a internet pública (tabela abaixo).
+- **Conecte no IP que você conferiu**, não no nome: se a conferência resolve o nome e a
+  requisição resolve de novo, um DNS que troca a resposta entre as duas consultas (*DNS
+  rebinding*) passa pela conferência com um IP público e entrega um privado. Como fixar o
+  endereço depende do cliente HTTP em uso: confira na documentação dele (R4) antes de
+  escrever; esta skill não traz essa receita conferida.
+- Use `fetch(url, { redirect: 'manual' })` e repita a conferência inteira a cada salto.
 - Coloque timeout (`AbortSignal.timeout(5000)`) e limite de tamanho de resposta.
 
-`169.254.169.254` é o endpoint de metadados das nuvens: o alvo clássico de SSRF.
+| Faixa | O que é |
+| --- | --- |
+| `127.0.0.0/8`, `::1` | Loopback (IPv4 e IPv6) |
+| `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` | Redes privadas IPv4 |
+| `169.254.0.0/16`, `fe80::/10` | Link-local (IPv4 e IPv6); `169.254.169.254` é o endpoint de metadados das nuvens, o alvo clássico de SSRF |
+| `fc00::/7` | Endereço local único do IPv6 (o "privado" do IPv6) |
+| `0.0.0.0`, `::` | Endereço não especificado: em vários sistemas alcança a própria máquina |
+| `::ffff:0:0/96` | IPv4 mapeado em IPv6: converta para IPv4 e confira de novo nas faixas acima |
+
+Compare o endereço **já analisado** (os bytes), não o texto: `127.1`, `0x7f000001` e
+`2130706433` são formas de escrever `127.0.0.1` que uma comparação de string deixa passar. A
+lista é o mínimo, não o todo: se o servidor enxerga outra rede interna, ela entra também.
 
 ---
 
@@ -541,15 +671,18 @@ conteúdo de terceiros vale para o agente de IA que escreve o código:
 - [ ] Toda Server Action e todo Route Handler validam a entrada com `safeParse` antes de agir
 - [ ] Todo campo de texto tem `.max()` coerente com a coluna; enums por `z.enum`
 - [ ] `searchParams` e `params` passam por esquema; valor ruim vira padrão ou `notFound()`
-- [ ] Nenhum id de dono vindo do formulário: vem da sessão
+- [ ] Nenhum id de dono vindo do formulário: vem da sessão (default `auth.uid()` da coluna pelo cliente do Supabase; `usuarioId` da sessão no SQL direto)
+- [ ] Route Handler que muda estado chama `origemConfiavel(request)` antes de tudo e responde 401 sem sessão
+- [ ] `error` conferido depois de **todo** `insert`, `update`, `delete` e `upload`; objeto do Storage sem linha no banco é apagado na hora
 - [ ] Nenhum `dangerouslySetInnerHTML` sem sanitização de allowlist no servidor
-- [ ] JSON em `<script>` com `<` trocado por `<`
+- [ ] JSON em `<script>` com `<` trocado por `\u003c`
 - [ ] `href`/`src` vindos do usuário filtrados por protocolo
-- [ ] `LIKE`/`ILIKE` com curingas escapados e `ESCAPE` declarado
+- [ ] `LIKE`/`ILIKE` com os curingas do usuário escapados por `escaparLike`; `ESCAPE '\\'` declarado no SQL direto (via 2). No `.ilike()` do cliente do Supabase (via 1) não há `ESCAPE` a declarar
 - [ ] Nenhum `exec` com string montada; só `execFile`/`spawn` com array
 - [ ] Upload: autorização, tamanho no servidor, tipo pelos bytes, caminho gerado começando pelo id do usuário
 - [ ] Bucket do Storage privado, com `fileSizeLimit` e `allowedMimeTypes`; política em `storage.objects` por pasta do usuário
 - [ ] Arquivo entregue por `createSignedUrl` de vida curta, depois de conferir o dono; caminho vem do banco; nenhum `getPublicUrl` para arquivo de pessoa
 - [ ] Redirecionamentos limitados a caminhos internos
+- [ ] Se o servidor busca URL do usuário: só `http:`/`https:`, faixas não públicas recusadas (IPv4 e IPv6), conexão no IP conferido, redirecionamento manual
 - [ ] Se há LLM: instrução separada da entrada, ferramentas com efeito só com confirmação, saída do modelo validada como entrada
 - [ ] Casos de teste de XSS, CSRF, upload (inclusive CT-SEC-033) e redirect aberto no roteiro de QA (R11)

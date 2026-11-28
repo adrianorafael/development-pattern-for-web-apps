@@ -18,8 +18,9 @@
 | --- | --- | --- |
 | Uma regra de negócio | `lib/servicos/<arquivo>.ts` | Teste unitário, spec, CHANGELOG |
 | Uma tela | `app/<rota>/page.tsx`, `components/<componente>.tsx` | Roteiro de QA (`CT-UI`), README se a rota mudou |
-| Uma consulta ou tabela | `lib/db.ts`, nova migração em `supabase/migrations/` | `docs/banco-de-dados.md`, política de RLS, teste de integração |
+| Uma consulta ou tabela | `lib/db.ts`, nova migração em `supabase/migrations/` (`npx supabase migration new <nome>`, aplicada com `npm run db:migrate`) | `docs/banco-de-dados.md`, política de RLS, teste de integração |
 | Uma variável de ambiente | `lib/env.ts`, `.env.example`, painel da Vercel | README (tabela de variáveis) |
+| O estado inicial do QA (usuários A e B, chamados de exemplo) | `scripts/seed.ts` (`npm run db:seed:exemplos`) | Tabela "Estado inicial" de `qa/roteiro-de-testes.md` |
 | Autenticação ou permissão | `actions/`, `proxy.ts`, políticas de RLS | `docs/seguranca.md`, revisão humana se N3/N4 |
 | Uma rota | Pasta em `app/`, redirect 301 em `next.config.ts` | Roteiro de QA, links internos |
 
@@ -28,8 +29,9 @@
 | Tarefa | Frequência | Como | Responsável |
 | --- | --- | --- | --- |
 | Atualizar dependências | Quando o Dependabot abrir | Ler o CHANGELOG do pacote, `npm ci`, testes, preview | `<nome>` |
-| Atualizar skills e plugins do agente | Início de cada ciclo de trabalho | `npx skills check`, `skillspector scan`, `npx skills update` | `<nome>` |
-| Ensaiar restauração do backup | `<trimestral em N3/N4, semestral abaixo>` | `docs/banco-de-dados.md` §backup | `<nome>` |
+| Atualizar skills e plugins do agente | No início de cada ciclo de release; nunca entre a revisão e o push | Nesta ordem: `npx skills check`; clonar o commit novo numa pasta temporária e anotar o commit; `skillspector scan <pasta>`; só então `npx skills update`; conferir que o `commit` gravado no `skills-lock.json` é o varrido (se não for, remover e repetir). Plugin: clonar o repositório dele e varrer do mesmo jeito | `<nome>` |
+| Backup do banco de produção | `<diário pelo plano Pro, conferido no painel / semanal no plano Free>` e antes de toda migração de produção | Painel do Supabase (Database > Backups), ou os três dumps: `npx supabase db dump --remote=SEU-PROJECT-REF-DE-PRODUCAO -f <arquivo>` para o schema, o mesmo com `--data-only --use-copy` para os dados e com `--role-only` para os papéis, guardados fora do repositório. Sem `--remote`, o dump copia o banco local | `<nome>` |
+| Ensaiar restauração do backup | `<trimestral em N3/N4, semestral abaixo>` | Restaurar o backup ou os três dumps num projeto descartável e rodar a fumaça (CT-MIG-011); anotar a data e o tempo | `<nome>` |
 | Trocar segredos | `<anual, ou ao sair alguém>` | `docs/seguranca.md` §segredos | `<nome>` |
 | Rodar o roteiro de regressão | Antes de todo release | `qa/roteiro-de-testes.md`, suíte `CT-REG` | QA |
 
@@ -37,7 +39,7 @@
 
 | Sintoma | Onde olhar primeiro | Causa mais comum |
 | --- | --- | --- |
-| Build quebrou na Vercel | Log completo do deploy, `vercel build` local | Variável ausente num ambiente, tipo quebrado |
+| Build quebrou na Vercel | Log de build (`vercel inspect <url> --logs`), `vercel pull --environment=preview && vercel build` local | Variável ausente num ambiente, tipo quebrado |
 | Usuário não vê o próprio dado | Política de RLS da tabela, `auth.uid()` | Política faltando para o comando (`select`, `update`) |
 | Página lenta | Speed Insights, `EXPLAIN ANALYZE` da consulta | Busca em cascata, índice faltando |
 | `<sintoma deste app>` | `<onde>` | `<causa>` |

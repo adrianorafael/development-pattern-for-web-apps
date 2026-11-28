@@ -12,7 +12,8 @@
  *      variável NEXT_PUBLIC_: ela ignora a RLS. A própria Supabase recusa a secret
  *      key vinda de navegador com 401 (supabase.com/docs/guides/api/api-keys),
  *      mas nesse ponto ela já está no bundle, e vazada.
- *   2. Este é o ÚNICO arquivo fora de lib/env.ts que lê `process.env` direto.
+ *   2. Este é um dos DOIS arquivos fora de lib/env.ts que leem `process.env` direto
+ *      (o outro é lib/db.ts, que lê POSTGRES_URL).
  *      Motivo: lib/env.ts começa com `import 'server-only'` e não pode ir ao
  *      navegador, e o Next só embute no bundle uma variável NEXT_PUBLIC_ escrita
  *      por extenso (`process.env.NEXT_PUBLIC_X`), nunca lida de forma dinâmica.

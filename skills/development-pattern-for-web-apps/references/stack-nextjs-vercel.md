@@ -12,13 +12,16 @@
 | Banco | **Supabase** (Postgres) pelo Marketplace da Vercel, com RLS em toda tabela; cliente `@supabase/ssr` + `@supabase/supabase-js` |
 | Autenticação | Supabase Auth: quem guarda e faz hash da senha é o provedor |
 | Arquivos | Supabase Storage, bucket privado, URL assinada |
-| Migrações | Supabase CLI (`supabase/migrations/`, `supabase db push`) |
+| Migrações | Supabase CLI (`supabase/migrations/`, aplicadas por `npm run db:migrate`) |
 | Validação | Zod, inclusive das variáveis de ambiente (`lib/env.ts`, R9) |
 | Testes | Vitest + Playwright + roteiro do Cowork (R11) |
 
-*Inventário verificado em next 16.4.0, react 19.3.0, tailwindcss 4.3.3, vercel 63.1.2,
-@supabase/supabase-js 2.117.3, @supabase/ssr 0.12.7, supabase (CLI) 2.120.0, zod 4.6.5, 2026-10-10 (`npm view <pacote> version`). É uma
-fotografia, não um contrato: confira de novo no seu projeto.*
+*Inventário verificado em next 16.4.6, react 19.3.1, tailwindcss 4.3.5, vercel (CLI) 68.0.0,
+supabase (CLI) 3.4.0, @supabase/supabase-js 2.119.2, @supabase/ssr 0.12.7, zod 4.6.7,
+vitest 5.1.2, @playwright/test 1.65.1, 2026-11-28 (`npm view <pacote> version`). É uma
+fotografia, não um contrato: confira de novo no seu projeto. As citações de arquivo do
+pacote mais abaixo (`next@16.4.0`, `dist/...`) valem para a versão escrita ao lado de cada
+uma e não foram relidas na 16.4.6.*
 
 `@vercel/postgres` está **depreciado** (o próprio `npm view @vercel/postgres` avisa): não
 comece projeto novo com ele. `@supabase/auth-helpers-nextjs` também não: o npm o marca como
@@ -33,8 +36,10 @@ node -v
 npx next --version                                   # a versão que o projeto vai usar
 grep -E '"(next|react|tailwindcss|typescript)"' package.json
 npm ls next react tailwindcss
-ls tailwind.config.* 2>/dev/null && echo "Tailwind v3" || echo "provável v4 (config em CSS)"
-ls middleware.ts src/middleware.ts 2>/dev/null && echo "convenção antiga: migrar para proxy.ts"
+ls tailwind.config.* >/dev/null 2>&1 && echo "Tailwind v3" || echo "provável v4 (config em CSS)"
+for f in middleware.ts src/middleware.ts; do   # um teste por arquivo: avisa se QUALQUER um existir
+  if [ -e "$f" ]; then echo "$f: convenção antiga, migrar para proxy.ts"; fi
+done
 ```
 
 ### O que mudou no Next 16 e pega quem escreve de memória
@@ -85,6 +90,8 @@ lib/
 │   ├── server.ts             # criarClienteServidor() e criarClienteAdmin(): 'server-only'
 │   └── browser.ts            # criarClienteNavegador(): só URL e publishable key
 ├── db.ts                     # acesso a dados: 'server-only'
+├── servicos/                 # regra de negócio pura: sem next/*, sem @supabase/* (R20)
+│   └── prazo.ts              #   testável sozinha, em tests/unit/
 ├── sessao.ts                 # exigirSessao() e exigirPapel(): getClaims(), papel de app_metadata
 ├── validacoes.ts             # esquemas Zod compartilhados
 └── utils.ts                  # cn(), formatarData()
@@ -100,15 +107,33 @@ supabase/                     # criado por `supabase init`
 ├── migrations/               # SQL versionado, aplicado em ordem (R10)
 │   ├── 20261010120000_cria_perfis.sql      # supabase migration new cria_perfis
 │   └── 20261010120100_cria_chamados.sql
-├── seed.sql                  # dado de referência SINTÉTICO; roda no `supabase db reset` local
+├── seed.sql                  # dado de referência SINTÉTICO; roda no `npm run db:reset:local`
 ├── .temp/                    # estado do `supabase link`: ignorado
 └── .branches/                # ignorado
 
 scripts/
-└── seed.ts                   # npm run db:seed: idempotente, cria o administrador no Auth (R9)
+├── seed.ts                   # npm run db:seed: idempotente, cria o administrador no Auth (R9)
+└── scan/                     # os quatro scanners, copiados da skill na Fase 0 e versionados
+    ├── scan-secrets.sh
+    ├── scan-sql-injection.sh
+    ├── scan-linguagem.sh
+    └── scan-doc-sync.sh
+
+tests/
+├── unit/                     # Vitest, sem banco: do desenvolvedor (npm test)
+└── integration/              # Vitest com o Supabase local ou de branch: do QA (npm run test:integration)
+
+e2e/                          # Playwright: fluxos de interface, do QA
+qa/
+└── roteiro-de-testes.md      # o roteiro da R11, com os DEF-nnn e os CT-REG-nnn
 
 .env.example                  # toda variável, com placeholder (R1, R9)
 ```
+
+As camadas seguem uma direção só (R20): tela → ação → (serviço puro | acesso a dados). A
+ação orquestra; o serviço não importa `next/*` nem `@supabase/*`. Num projeto N1 de poucas
+telas, `lib/servicos/` pode não existir e a ação chama `lib/db` direto: o que não muda é a
+direção. → [codigo-limpo-e-padroes.md](codigo-limpo-e-padroes.md)
 
 Templates prontos para essas peças: [`env.ts.template`](../assets/templates/env.ts.template),
 [`supabase-server.ts.template`](../assets/templates/supabase-server.ts.template),
@@ -134,10 +159,12 @@ Os scripts do `package.json` que o resto da skill assume:
     "test:integration": "vitest run tests/integration",
     "check:env": "node --conditions=react-server --env-file-if-exists=.env.local lib/env.ts",
     "prebuild": "node --conditions=react-server --env-file-if-exists=.env.local lib/env.ts",
-    "db:migrate": "supabase db push",
-    "db:migrate:conferir": "supabase db push --dry-run",
-    "db:reset:local": "supabase db reset --local",
-    "db:seed": "node --env-file-if-exists=.env.local scripts/seed.ts"
+    "db:migrate": "supabase db push --remote",
+    "db:migrate:conferir": "supabase db push --remote --dry-run",
+    "db:status": "supabase migration list --remote",
+    "db:reset:local": "supabase db reset",
+    "db:seed": "node --env-file-if-exists=.env.local scripts/seed.ts",
+    "db:seed:exemplos": "node --env-file-if-exists=.env.local scripts/seed.ts --com-exemplos"
   }
 }
 ```
@@ -148,16 +175,30 @@ branch (R19). O argumento de `vitest run` filtra os arquivos de teste pelo camin
 (`cli.command("run [...filters]")` em `vitest` 5.1.2, conferido em 2026-11-27).
 
 `supabase` é o CLI, instalado como devDependency (`npm i -D supabase`), e o `npm run` o acha
-em `node_modules/.bin`. `db:migrate` aplica as migrações pendentes no projeto linkado
-(`supabase link`); `db:reset:local` recria só o banco local e roda `supabase/seed.sql`
-(referência do CLI em supabase.com/docs/reference/cli, conferida em 2026-10-10). Node 24
-executa `.ts` direto, removendo os tipos, sem `tsx` e sem build (conferido em node v24.21.0,
-2026-10-10). Os nomes `db:migrate` e `db:seed` são o contrato (R9); o executor pode mudar. Detalhes do `prebuild` em [bootstrap-do-ambiente.md](bootstrap-do-ambiente.md). Um clone limpo sobe com três comandos:
+em `node_modules/.bin`. Na 3.x do CLI, `db push`, `db reset` e `migration list` agem no
+banco **local** por padrão: o `--remote` é o que faz `db:migrate`, `db:migrate:conferir` e
+`db:status` olharem o projeto vinculado pelo `supabase link`, que é o de **Development** e
+nunca o de produção. `db:migrate` pede confirmação antes de aplicar, e nenhum script leva
+`--yes`. O terminal de um agente não é interativo, e ali o CLI recusa a mudança: o agente entrega o comando pronto, com o alvo nomeado, e **a pessoa o roda no terminal dela**, lendo o que o CLI lista antes de responder. Nunca `--yes`, nunca `SUPABASE_YES` exportado. `db:reset:local` recria só o banco local e roda `supabase/seed.sql`; apontado para
+um projeto hospedado, `supabase db reset --remote` apaga o banco dele, e por isso não existe
+em script nenhum (conferido com `--help` em `supabase` 3.4.0, 2026-11-28).
+
+> Projeto preso ao CLI 2.x: lá o alvo padrão era o projeto vinculado, e a flag era
+> `--linked`. Na 3.x, `--linked` e `--local` estão depreciadas: não use nenhuma das duas.
+
+Node 24 executa `.ts` direto, removendo os tipos, sem `tsx` e sem build (conferido em node
+v24.21.0, 2026-10-10). Os nomes dos scripts são o contrato (R9); o executor pode mudar.
+Detalhes do `prebuild` em [bootstrap-do-ambiente.md](bootstrap-do-ambiente.md). Um clone
+limpo sobe com a receita única da R9, em que os três comandos da regra são
+`vercel env pull`, `npm run db:migrate` e `npm run db:seed`:
 
 ```bash
-vercel env pull .env.local     # variáveis do ambiente Development
-npm run db:migrate
+npm ci
+vercel link && vercel env pull .env.local        # variáveis de Development
+npx supabase link --project-ref SEU-PROJECT-REF  # uma vez: o projeto de Development
+npm run db:migrate                               # supabase db push --remote
 npm run db:seed
+npm run dev
 ```
 
 → [bootstrap-do-ambiente.md](bootstrap-do-ambiente.md) (R9) ·
@@ -251,7 +292,8 @@ no projeto, cria o projeto Supabase e grava as variáveis de ambiente do projeto
 conferido em 2026-10-10). Confira no painel os nomes exatos que ela criou no **seu** projeto e
 declare cada um em `lib/env.ts` e no `.env.example` (R4, R9). Preview usa **um branch do
 Supabase** (Supabase Branching) **ou um projeto Supabase separado**, nunca o projeto de
-produção: é isso que torna seguro rodar migração e seed num deploy de preview (R10).
+produção: é isso que torna seguro aplicar migração e seed no banco de preview (R10). A
+migração nunca roda dentro do build, em ambiente nenhum.
 → [migracoes-e-rollback.md](migracoes-e-rollback.md)
 
 ---
@@ -408,15 +450,20 @@ Segredos:   NUNCA com prefixo NEXT_PUBLIC_ (R1)
   Cowork executar o roteiro de QA antes do merge.
 - **Preview é público por padrão** enquanto a URL for conhecida. Se o app trata dado real,
   ligue *Deployment Protection* ou use dados de seed sintéticos.
-- Route Handlers e Server Actions rodam em ambiente serverless: **não há estado entre
-  invocações**, não escreva em disco (só `/tmp`, efêmero), e há teto de tempo de execução.
+- Route Handlers e Server Actions rodam em funções: **não conte com estado em memória**. A
+  instância pode ser reaproveitada, e aí a variável de módulo é compartilhada entre
+  requisições de usuários diferentes (nunca guarde nela dado de usuário ou de sessão); e
+  pode ser descartada a qualquer momento (nada que precise durar mora nela). Não escreva em
+  disco (só `/tmp`, efêmero), e há teto de tempo de execução.
 - Trabalho longo (relatório grande, envio em massa) vai para fila ou cron, não para a
   requisição.
 - Variáveis locais vêm do painel, não de cópia manual: `vercel env pull .env.local` (R9).
 - Confira o build de produção localmente antes de publicar: `npm run build && npm start`.
-- Melhor ainda: **`vercel build`** reproduz o build da Vercel, com a configuração e as
-  variáveis do ambiente escolhido: é o que pega a falha que só aparece no deploy.
-  Quando um build falha, o ciclo de diagnóstico e correção é a R16.
+- Melhor ainda: **`vercel pull --environment=preview && vercel build`** reproduz o build da
+  Vercel, com a configuração e as variáveis do ambiente escolhido: é o que pega a falha que
+  só aparece no deploy (sem `--environment`, o `pull` traz development; conferido com
+  `--help` em `vercel` 68.0.0, 2026-11-28). Em macOS e Windows ele não reproduz falha de
+  caixa em nome de arquivo. Quando um build falha, o ciclo de diagnóstico e correção é a R16.
   → [vercel-build-e-correcao.md](vercel-build-e-correcao.md)
 - Voltar atrás é `vercel rollback` ou o Instant Rollback do painel, e **volta o código, não o
   banco**: por isso toda migração é compatível com a versão anterior do código (R10).
@@ -495,7 +542,8 @@ enxerga.
 - [ ] `proxy.ts`, não `middleware.ts`; script `lint` é `eslint .`, não `next lint` (Next 16)
 - [ ] `lib/env.ts` valida toda variável; `.env.example` lista todas (R9)
 - [ ] Clone limpo sobe com `vercel env pull .env.local`, `npm run db:migrate`, `npm run db:seed` (R9)
-- [ ] `db:migrate` é `supabase db push`, `db:reset:local` é `supabase db reset --local`; `supabase/.temp/` ignorado
+- [ ] `db:migrate` é `supabase db push --remote`, `db:reset:local` é `supabase db reset` (só o banco local); nenhum script com `--yes`; a pasta vinculada ao projeto de Development; `supabase/.temp/` ignorado
+- [ ] `lib/servicos/` sem `next/*` nem `@supabase/*`; `tests/unit/`, `tests/integration/`, `e2e/`, `qa/` e `scripts/scan/` no lugar
 - [ ] Migrações em `supabase/migrations/`, registradas em `supabase_migrations.schema_migrations`, compatíveis com o código anterior (R10)
 - [ ] Preview com branch do Supabase ou projeto separado, nunca o de produção
 - [ ] `lib/supabase/server.ts` com `'server-only'`; `criarClienteAdmin()` só onde a RLS precisa ser ignorada, com autorização antes
@@ -510,6 +558,6 @@ enxerga.
 - [ ] Nada sensível em variável `NEXT_PUBLIC_`; do Supabase, só URL e publishable key (R1)
 - [ ] Cabeçalhos de segurança em `next.config.ts` (R7)
 - [ ] `npm run build` passa antes do push; com acesso à conta, `vercel build` também
-- [ ] `.vercel/` no `.gitignore`; `VERCEL_TOKEN` só em `.env` (R1, R16)
+- [ ] `.vercel/` no `.gitignore`; `VERCEL_TOKEN` só em `.env`, nunca em `.env.local` nem em `--token` (R1, R16)
 - [ ] `productionBrowserSourceMaps` ausente ou `false`; diagnóstico só com `VERCEL_ENV` diferente de `production`; nenhum endpoint de teste em produção
 - [ ] `qa/roteiro-de-testes.md` gerado, executável na URL de preview (R11)

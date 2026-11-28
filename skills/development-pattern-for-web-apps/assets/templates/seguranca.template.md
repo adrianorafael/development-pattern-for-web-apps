@@ -55,7 +55,10 @@ da autorização.
 | Dependências vigiadas (P12) | `.github/dependabot.yml`, alertas do Dependabot | pull requests do Dependabot e alertas nas configurações de segurança do repositório |
 | RLS em toda tabela (P13) | migração `politicas_rls` | CT-SEC-031, CT-SEC-032 |
 | Backup com restauração ensaiada (P14) | seção 4 abaixo | CT-MIG-011 |
-| Rate limit | limites do Supabase Auth + `eventos_limite` (`lib/limite.ts`) | `<rotas protegidas>` |
+| Limite de taxa em toda rota que autentica, cadastra, envia e-mail ou chama API paga (P15) | limites do Supabase Auth + `eventos_limite` (`lib/limite.ts`) | `<rotas protegidas>` |
+| CORS fechado e URLs do Auth restritas (P16) | `next.config.ts`; *Redirect URLs* no painel do Supabase | `<origens permitidas>` |
+| Teto e alerta de gasto em serviço cobrado por uso (P17) | painel de cada provedor | `<provedor, teto, data>` ou "não se aplica" |
+| Só o dado pessoal necessário (P18) | seção de dados pessoais da spec | `<campos e finalidade>` ou "não se aplica" |
 | `<proteção acima do piso, do seu nível>` | `<onde>` | `<como>` |
 
 ## 4. Ações manuais fora do código

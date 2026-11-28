@@ -1,7 +1,7 @@
 # Documentação do projeto: o que atualizar a cada mudança
 
-> Regra **R13**. Toda mudança atualiza os documentos que ela afeta, **no mesmo commit**.
-> A matriz da seção 2 diz quais. Documentação que ficou para depois é documentação que
+> Regra **R13**. Toda mudança atualiza os documentos que ela afeta, **no mesmo commit**
+> (com squad: no mesmo ramo, antes do portão do push). A matriz da seção 2 diz quais. Documentação que ficou para depois é documentação que
 > não vai acontecer. **Código sem documentação adequada e atualizada não está concluído.**
 
 Documentação desatualizada é pior que documentação ausente. A ausente você percebe e vai
@@ -11,6 +11,13 @@ não funciona mais e concluir que o projeto está quebrado.
 
 Por isso a regra é "no mesmo commit", e não "antes do release". Se o commit que muda o
 comportamento não muda o texto que descreve o comportamento, o par nunca mais se encontra.
+
+**Com squad (R19), "no mesmo commit" significa "no mesmo ramo, antes do portão do push".**
+São papéis diferentes commitando no mesmo ramo de trabalho: o desenvolvedor commita o código
+em passos pequenos, cada um com o teste unitário, os comentários e o TSDoc dele; o QA
+commita os testes e o roteiro; o documentador commita a documentação **antes** de o papel de
+release tocar a versão e a data do CHANGELOG. O que não muda: nada disso fica para depois do
+push. Trabalhando sozinho, sem squad, vale a letra: o mesmo commit.
 
 Esta referência vale **sempre que o agente produz ou altera código**, do primeiro arquivo
 ao último ajuste. A ordem dela: os princípios (§0), o que existe e o que muda (§1 a §3), as
@@ -49,9 +56,17 @@ Oito princípios valem para todo documento e todo comentário deste padrão:
 | Porte | Exemplo | O mínimo que existe |
 | --- | --- | --- |
 | **Script ou ferramenta avulsa** | `scripts/importar-csv.ts`, rodado à mão uma vez por mês | README curto (o que faz, como rodar, um exemplo) e comentários no código onde a decisão não é óbvia (§4) |
-| **App sem login (N1)** | Vitrine com formulário de contato | O inventário da §1 (README, CHANGELOG, `AGENTS.md`, `.env.example`, spec, roteiro de QA); TSDoc no que `lib/` e `actions/` exportam (§5); `docs/seguranca.md` curto, com as ações manuais e o canal de reporte (§10) |
-| **App com login e banco (N2)** | O sistema de chamados dos exemplos | Tudo acima, mais `docs/banco-de-dados.md` (§8), `docs/api.md` com as Server Actions que mudam estado e os Route Handlers (§7) e `docs/arquitetura.md` (§9) |
+| **App sem login (N1)** | Vitrine com formulário de contato | O inventário da §1 (README, CHANGELOG, `AGENTS.md`, `.env.example`, spec, roteiro de QA); TSDoc no que `lib/` e `actions/` exportam (§5); `docs/seguranca.md` curto, com as ações manuais e o canal de reporte (§10); `docs/manutencao.md` se o app tem banco e deploy |
+| **App com login e banco (N2)** | O sistema de chamados dos exemplos | Tudo acima, mais `docs/banco-de-dados.md` (§8), `docs/api.md` com as Server Actions que mudam estado e os Route Handlers (§7), `docs/arquitetura.md` (§9), `docs/manutencao.md` e `docs/squad.md` |
 | **Dado de terceiros, pagamento, ou API usada por outro sistema (N3, N4)** | Cadastro de clientes, checkout, app consumido por um parceiro | Tudo acima, mais OpenAPI quando há consumidor externo (§7) e o nome do revisor humano em `docs/seguranca.md` |
+
+Dois documentos seguem regra própria, e não só o porte:
+
+- **`docs/manutencao.md`** existe em **todo app com banco e deploy**, de qualquer nível.
+  Só o app de uma tela, sem banco, dispensa.
+- **`docs/squad.md`** existe quando o squad tem **mais de dois papéis**: de N2 para cima
+  (líder, desenvolvedor, QA e segurança). Em N1, com o líder e o `verificador`, a linha
+  "Squad" do `AGENTS.md` basta.
 
 `docs/decisoes/` (§9) não depende de porte: nasce na primeira decisão que atravessa o
 projeto. Os níveis N1 a N4 são os da R7
@@ -72,7 +87,7 @@ dispensa o que outra regra exige: spec (R3) e roteiro de QA (R11) existem em tod
 | `qa/dados-de-teste.md` | Usuários, seed determinístico, como restaurar o estado | Idem |
 | `.env.example` | Todas as chaves de configuração, com placeholder e comentário dizendo o que é, onde obter e se é secreta | Quem clona, e o `lib/env.ts` que as valida (R9) |
 | `lib/env.ts` | O esquema Zod de cada variável: o que falta quebra o build com mensagem clara | O build, e quem configura o projeto na Vercel (R9) |
-| `supabase/migrations/<timestamp>_<nome>.sql` | A evolução do schema, ordenada e compatível com a versão anterior do código, cada arquivo abrindo com o que muda e se é aditivo ou destrutivo | O Supabase CLI (`supabase db push`), antes de promover para produção (R10) |
+| `supabase/migrations/<timestamp>_<nome>.sql` | A evolução do schema, ordenada e compatível com a versão anterior do código, cada arquivo abrindo com o que muda e se é aditivo ou destrutivo | O Supabase CLI (`npm run db:migrate`, que é `supabase db push --remote`), antes de promover para produção (R10) |
 | `scripts/seed.ts` | O estado inicial idempotente, incluindo o administrador | `npm run db:seed` (R9) |
 | `package.json` (campo `version`) e `package-lock.json` | A fonte da verdade da versão em SemVer; o lockfile, a das dependências instaladas | Todo o resto; `npm ci` |
 | Comentários e TSDoc no código | O porquê do que não é óbvio; o contrato do que é exportado | Quem vai mexer naquele arquivo, e o editor, que mostra o TSDoc ao passar o mouse |
@@ -82,34 +97,38 @@ dispensa o que outra regra exige: spec (R3) e roteiro de QA (R11) existem em tod
 | `docs/banco-de-dados.md` | Tabelas, relacionamentos, quem lê e quem altera cada dado, buckets, lista de migrações | Quem escreve a próxima migração ou política |
 | `docs/api.md` | Route Handlers, webhooks e Server Actions que mudam estado: método, rota, autenticação, entrada, respostas | Quem integra, e quem testa com outra conta (R11) |
 | `docs/manutencao.md` | Onde mexer para cada tipo de mudança, rotina (dependências, skills, backup, segredos), como diagnosticar, dívida técnica registrada | Quem vai evoluir o sistema e não estava lá quando ele foi feito |
-| `docs/squad.md` | Os papéis ativos do squad, os ajustes deste projeto e as skills do ecossistema em uso, com commit e veredito | A próxima sessão do agente, que precisa saber quem faz o quê (R19) |
+| `docs/squad.md` | Os papéis ativos do squad, os ajustes deste projeto e as skills do ecossistema em uso, com o veredito da varredura (o commit de cada uma fica só no `skills-lock.json`) | A próxima sessão do agente, que precisa saber quem faz o quê (R19) |
+| `docs/seguranca/<AAAA-MM-DD>-<versao>.md` | O relatório de segurança de um release: o que foi varrido, o que foi achado, o que ficou | Quem aprova o release, e quem audita depois |
 | `skills-lock.json` | O commit de cada skill do ecossistema instalada no projeto | O CLI `skills`, que restaura e confere as skills (R12) |
 | Página do projeto (se houver) | A vitrine pública | Visitante que nunca viu o projeto |
 
 A tabela `supabase_migrations.schema_migrations` no banco não é documento, mas cumpre o mesmo papel: ela diz
 até onde aquele banco está. Mantê-la correta é parte da R13.
 
-Os cinco documentos de `docs/` têm modelo em `assets/templates/`:
+Os sete documentos de `docs/` têm modelo em `assets/templates/`:
 [`arquitetura.template.md`](../assets/templates/arquitetura.template.md),
 [`decisao.template.md`](../assets/templates/decisao.template.md),
 [`seguranca.template.md`](../assets/templates/seguranca.template.md),
 [`banco-de-dados.template.md`](../assets/templates/banco-de-dados.template.md),
 [`api.template.md`](../assets/templates/api.template.md),
 [`manutencao.template.md`](../assets/templates/manutencao.template.md) e
-[`plano-do-squad.template.md`](../assets/templates/plano-do-squad.template.md). O relatório
-de segurança de cada release tem o seu em
-[`relatorio-de-seguranca.template.md`](../assets/templates/relatorio-de-seguranca.template.md).
-Cada modelo diz no topo quando **não** criá-lo.
+[`plano-do-squad.template.md`](../assets/templates/plano-do-squad.template.md) (o modelo de
+`docs/squad.md`). O relatório de segurança de cada release tem o seu em
+[`relatorio-de-seguranca.template.md`](../assets/templates/relatorio-de-seguranca.template.md),
+e um destino só: `docs/seguranca/<AAAA-MM-DD>-<versao>.md`. `docs/seguranca.md` continua
+sendo o documento vivo. Cada modelo diz no topo quando **não** criá-lo.
 
 Com squad (R19), quem aplica esta referência no fechamento é o **documentador**, lendo o
 código pronto; o desenvolvedor continua responsável pelos comentários e pelo TSDoc do que
-escreveu.
+escreveu. O papel de segurança não grava arquivo: devolve o relatório ao líder, que confere
+a saída real citada e pede ao documentador que o grave no destino acima.
 
 ---
 
 ## 2. A matriz: mudei isso, atualizo o quê
 
-Leia a linha da sua mudança. Tudo marcado é obrigatório no **mesmo commit**. São duas
+Leia a linha da sua mudança. Tudo marcado é obrigatório no **mesmo commit** (com squad, no
+mesmo ramo, antes do portão do push). São duas
 tabelas: a primeira cobre os documentos da raiz; a segunda, os comentários do código e os
 documentos de `docs/`. Uma mudança pode aparecer nas duas.
 
@@ -129,7 +148,7 @@ documentos de `docs/`. Uma mudança pode aparecer nas duas.
 | Correção de bug | | ✅ | | ✅ | | | ✅ | |
 | Correção de segurança | ✅ | ✅ | ✅ | ✅ | | | ✅ | |
 | Dado pessoal novo (campo, finalidade ou retenção) | | ✅ | ✅ | ✅ | | | ✅ | |
-| Texto de interface (R17) | | | ✅ | ✅ | | | ✅ | |
+| Texto de interface (R17) | | ✅ | ✅ | ✅ | | | ✅ | |
 | Convenção nova, ou armadilha descoberta | | | | | ✅ | | | |
 | Papel do squad ajustado, skill do ecossistema instalada ou atualizada | | ✅ | | | ✅ | | | |
 | Refatoração sem mudança visível | | | | | | | | |
@@ -139,18 +158,28 @@ documentos de `docs/`. Uma mudança pode aparecer nas duas.
 Cada coluna de `docs/` vale **se o documento existir** (a tabela de porte da §0 diz quando
 ele deve existir).
 
-| Mudei… | Comentários e TSDoc | `arquitetura` | `decisoes/` | `seguranca` | `banco-de-dados` | `api` |
-| --- | :-: | :-: | :-: | :-: | :-: | :-: |
-| Função, componente ou módulo exportado (novo, renomeado, assinatura) | ✅ | | | | | |
-| Regra de negócio, contorno de bug, trecho sensível de segurança | ✅ | | | | | |
-| Route Handler, webhook ou Server Action que muda estado | ✅ | | | | | ✅ |
-| Migração (tabela, coluna, função, gatilho) | | | | | ✅ | |
-| Política RLS, grant ou bucket do Storage | | | | ✅ | ✅ | |
-| Autenticação, `proxy.ts`, `next.config.ts` (cabeçalhos), `lib/supabase/` | ✅ | | | ✅ | | |
-| Configuração manual em painel (Supabase, Vercel, GitHub) | | | | ✅ | | |
-| Serviço externo novo, camada nova, fluxo entre partes mudou | | ✅ | | | | |
-| Escolha que atravessa o projeto (biblioteca central, padrão de acesso, troca de provedor) | | ✅ | ✅ | | | |
-| Refatoração sem mudança visível | ✅ | | | | | |
+| Mudei… | Comentários e TSDoc | `arquitetura` | `decisoes/` | `seguranca` | `banco-de-dados` | `api` | `manutencao` | `squad` |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| Função, componente ou módulo exportado (novo, renomeado, assinatura) | ✅ | | | | | | | |
+| Regra de negócio, contorno de bug, trecho sensível de segurança | ✅ | | | | | | | |
+| Route Handler, webhook ou Server Action que muda estado | ✅ | | | | | ✅ | | |
+| Migração (tabela, coluna, função, gatilho) | | | | | ✅ | | ✅ | |
+| Política RLS, grant ou bucket do Storage | | | | ✅ | ✅ | | | |
+| Autenticação, `proxy.ts`, `next.config.ts` (cabeçalhos), `lib/supabase/` | ✅ | | | ✅ | | | | |
+| Configuração manual em painel (Supabase, Vercel, GitHub) | | | | ✅ | | | | |
+| Serviço externo novo, camada nova, fluxo entre partes mudou | | ✅ | | | | | ✅ | |
+| Escolha que atravessa o projeto (biblioteca central, padrão de acesso, troca de provedor) | | ✅ | ✅ | | | | ✅ | |
+| Arquivo ou pasta onde se muda uma regra, tela, consulta ou variável mudou de lugar | | | | | | | ✅ | |
+| Rotina de operação mudou (backup, troca de segredo, atualização de dependência ou de skill, comando de diagnóstico) | | | | | | | ✅ | |
+| Dívida técnica assumida ou quitada | | | | | | | ✅ | |
+| Papel do squad ativado, desativado ou ajustado; nível (R7) do projeto mudou | | | | | | | | ✅ |
+| Skill ou plugin do ecossistema instalado, atualizado ou removido | | | | | | | ✅ | ✅ |
+| Refatoração sem mudança visível | ✅ | | | | | | | |
+
+Na coluna `manutencao`, a migração atualiza a linha "Última migração" do topo; a escolha que
+atravessa o projeto entra na seção de decisões que limitam a evolução. Na coluna `squad`,
+skill atualizada muda o veredito da varredura; o commit vai para o `skills-lock.json` e a
+data da última conferência para o `AGENTS.md`, sem repetir a tabela de commits.
 
 A última linha não é contradição com a da 2a: refatorar não muda README nem CHANGELOG, mas
 muda os comentários do código refatorado **e dos que o chamam**, e um TSDoc que descrevia a
@@ -216,6 +245,16 @@ código, e no painel da Vercel antes do deploy. No `.env.example`, o comentário
 diz três coisas: o que é, **onde obter** (painel e caminho do menu) e se é **secreta**
 (nunca com `NEXT_PUBLIC_`, nunca no navegador). O teste é concreto: alguém que clone o
 repositório e rode `vercel env pull .env.local` consegue rodar o app?
+
+**`docs/manutencao.md`.** As linhas do topo (versão atual, última migração, data da revisão)
+envelhecem a cada release; o mapa "onde mudar cada coisa" envelhece quando um arquivo muda
+de pasta; a rotina, quando muda um comando de backup, de atualização ou de diagnóstico. A
+dívida técnica entra quando é assumida e sai quando é quitada, sempre com motivo e plano.
+
+**`docs/squad.md`.** Muda quando um papel entra, sai ou é ajustado, quando o nível (R7) do
+projeto muda, e quando uma skill do ecossistema é instalada, atualizada ou removida. O
+commit de cada skill fica só no `skills-lock.json`, e a data da última conferência, no
+`AGENTS.md`: `docs/squad.md` não repete a tabela de commits.
 
 **Página do projeto.** Se existir, ela e o README afirmam as mesmas coisas em profundidades
 diferentes. Quando um muda, o outro muda junto, com os mesmos números.
@@ -535,7 +574,10 @@ que não se aplica é marcado como tal no relatório (§14), não pulado em sil�
 8. **Segurança** (`docs/seguranca.md`): autenticação, `proxy.ts`, políticas,
    `next.config.ts`, `lib/supabase/` ou configuração de painel mudou.
 9. **Arquitetura e decisões**: parte nova, fluxo novo, escolha que atravessa o projeto.
-10. **CHANGELOG**: entrada em `[Não publicado]`, na categoria certa.
+10. **Manutenção** (`docs/manutencao.md`): o mapa de onde mudar cada coisa, a rotina, a
+    última migração e a dívida técnica ainda dizem a verdade. **Squad** (`docs/squad.md`,
+    quando existe): papéis ativos e skills em uso.
+11. **CHANGELOG**: entrada em `[Não publicado]`, na categoria certa.
 
 ### A busca no projeto inteiro
 
@@ -573,13 +615,29 @@ essas, chave sem leitor sai do `.env.example`, do `lib/env.ts` e do painel da Ve
 ## 12. Verificação mecânica
 
 ```bash
-bash skills/development-pattern-for-web-apps/assets/scripts/scan-doc-sync.sh
+bash scripts/scan/scan-doc-sync.sh           # o que está no staging (pré-commit)
+bash scripts/scan/scan-doc-sync.sh --head    # o último commit já feito
 ```
 
-O scanner lê o que está no *staging* e aponta o que a matriz pede e você não tocou. Ele é
-consultivo por natureza: acusa `CHANGELOG.md` intocado quando há código novo, `.env.example`
-intocado quando apareceu uma variável de ambiente nova, `version` do `package.json` parado quando há
-mudança de comportamento, roteiro de QA parado quando há migração.
+O scanner compara o diff com a matriz e aponta o que ela pede e você não tocou. Ele é
+consultivo por natureza. O que ele confere, segundo o cabeçalho do próprio script
+(`scan-doc-sync.sh`, "O QUE ELE CONFERE"):
+
+| Onde olha | O que acusa |
+| --- | --- |
+| No diff, diante de código novo | `CHANGELOG.md`, `version` do `package.json`, README, roteiro de QA e `AGENTS.md` intocados |
+| No diff, diante de `process.env` novo | `.env.example` e `lib/env.ts` intocados |
+| No diff, em `supabase/migrations/` | Migração destrutiva, ou migração sem registro na documentação |
+| No diff, em `app/` | Rota nova, renomeada ou apagada sem o documento que a matriz pede |
+| No diff, no `package.json` | Dependência adicionada ou removida sem o nome no CHANGELOG |
+| No diff, quando os documentos existem | `docs/api.md` diante de Route Handler; `docs/banco-de-dados.md` diante de migração; `docs/seguranca.md` diante de mudança de autenticação |
+| No diff, linha a linha | `TODO` ou `FIXME` sem descrição; bloco de código comentado; função exportada em `lib/` ou `actions/` sem TSDoc |
+| Na árvore inteira (`git ls-files`) | Todo `process.env.X` lido no código contra as chaves do `.env.example`, nos dois sentidos |
+
+O que ele **não** confere: `docs/manutencao.md`, `docs/squad.md`, `docs/arquitetura.md` e
+`docs/decisoes/`. Esses dependem da matriz 2b e da leitura de quem documenta. Os limites das
+heurísticas (TSDoc só na linha anterior ao `export`, leitura dinâmica de variável) estão no
+mesmo cabeçalho.
 
 Ele não sabe se a mudança é visível ao usuário. Isso é julgamento seu, e por isso os achados
 dele são avisos com uma pergunta, não veredicto. Ele também não substitui a busca da §11:
@@ -590,8 +648,8 @@ o scanner olha o diff, e o comentário desatualizado mora fora dele.
 ## 13. Checklist antes do commit
 
 - [ ] Localizei a linha da minha mudança na matriz da seção 2 (2a e 2b)
-- [ ] Todo documento marcado foi atualizado **neste commit**, não no próximo
-- [ ] Percorri os dez itens da verificação obrigatória (§11) e rodei `git grep` para cada nome alterado
+- [ ] Todo documento marcado foi atualizado **neste commit**, não no próximo (com squad: neste ramo, antes do portão do push)
+- [ ] Percorri os onze itens da verificação obrigatória (§11) e rodei `git grep` para cada nome alterado
 - [ ] README: a seção certa, não só o topo. A árvore de estrutura conferida contra o disco; "Documentação complementar" só com o que existe
 - [ ] CHANGELOG: escrito para quem usa, com a migração declarada como aditiva ou destrutiva e a dependência nova ou removida em "Dependências"
 - [ ] spec: atualizada se o comportamento mudou, ou spec nova se a mudança foi grande
@@ -601,11 +659,13 @@ o scanner olha o diff, e o comentário desatualizado mora fora dele.
 - [ ] `.env.example` e `lib/env.ts`: chave nova presente, com placeholder e comentário (o que é, onde obter, se é secreta); as duas listas da §11 conferidas
 - [ ] Comentários: decisão não óbvia explicada, nada óbvio comentado, nenhum código comentado, `TODO`/`FIXME` só com descrição (§4)
 - [ ] TSDoc em toda exportação pública nova ou alterada, explicando o significado e não repetindo o tipo (§5)
-- [ ] `docs/` (se existir): `api`, `banco-de-dados`, `seguranca`, `arquitetura` e `decisoes/` conforme a matriz 2b
+- [ ] `docs/` (se existir): `api`, `banco-de-dados`, `seguranca`, `arquitetura`, `decisoes/`, `manutencao` e `squad` conforme a matriz 2b
+- [ ] `docs/manutencao.md` existe se o app tem banco e deploy; `docs/squad.md` existe se o squad tem mais de dois papéis
+- [ ] Relatório de segurança do release, quando há, gravado em `docs/seguranca/<AAAA-MM-DD>-<versao>.md`
 - [ ] Migração nova abre com o comentário de o que muda e se é aditiva ou destrutiva (§8)
 - [ ] Versão subida no `package.json`, com o nível SemVer justificado (R13, [release-e-deploy.md](release-e-deploy.md))
 - [ ] Página do projeto, se existir, afirmando os mesmos números que o README
-- [ ] `scan-doc-sync.sh` sem aviso que eu não saiba explicar
+- [ ] `bash scripts/scan/scan-doc-sync.sh` sem aviso que eu não saiba explicar
 
 ---
 
@@ -624,14 +684,17 @@ e `fecharChamado`).
 **Atualizados:** README (Variáveis de ambiente: `RESEND_API_KEY`; Documentação
 complementar: link para `docs/api.md`) · CHANGELOG (`[Não publicado]`: Adicionado e
 Dependências) · `.env.example` (`RESEND_API_KEY`, com onde obter e "secreta") ·
-`docs/banco-de-dados.md` (tabela `comentarios` e a migração `20261010143000_adiciona_comentarios.sql`).
+`docs/banco-de-dados.md` (tabela `comentarios` e a migração `20261010143000_adiciona_comentarios.sql`) ·
+`docs/manutencao.md` (linha "Última migração" do topo; rotina: a chave do Resend entra na
+troca periódica de segredos).
 **Removidos:** comentário em `lib/db.ts` que descrevia o filtro antigo da busca.
 **Comentários e TSDoc:** TSDoc novo em `permitir()` e `criarComentario()`; comentário de
 segurança em `app/chamados/[id]/anexos/actions.ts` (ordem de `criarClienteAdmin()`).
 **Dependências:** adicionado `resend@<versão>`, para o e-mail de aviso; registrado no
 CHANGELOG ("Dependências") e no README ("Tecnologias").
 **Não se aplicava:** `docs/seguranca.md` (nenhuma mudança de autenticação, política,
-cabeçalho ou painel) · `docs/arquitetura.md` (nenhuma parte nova; o Resend já constava).
+cabeçalho ou painel) · `docs/arquitetura.md` (nenhuma parte nova; o Resend já constava) ·
+`docs/squad.md` (nenhum papel nem skill mudou).
 **Sem documentação, e por quê:** o limite de envio do Resend no plano gratuito; não consegui
 conferir o valor na documentação do provedor nesta sessão. Fica como pergunta em aberto na spec.
 **TODOs registrados:** `lib/anexos.ts` l. 52: `TODO: paginar a lista de anexos; acima de mil

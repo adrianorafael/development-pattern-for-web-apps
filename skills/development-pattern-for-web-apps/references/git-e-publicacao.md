@@ -30,14 +30,23 @@ O erro mais comum não é escolher "público": é dar o primeiro `git add .` ant
 `.gitignore`. Faça nesta ordem, sempre:
 
 ```bash
+SKILL="<caminho-da-skill>"                                           # definido logo abaixo
 git init
-cp .../gitignore.nextjs.template .gitignore   # 1. ignorar ANTES de adicionar
-cp .../env.example.template   .env.example    # 2. o par de configuração
-bash .../scan-secrets.sh                      # 3. varrer o que existe em disco
-git add -A && git status --short              # 4. LER a lista antes de commitar
+cp "$SKILL/assets/templates/gitignore.nextjs.template" .gitignore   # 1. ignorar ANTES de adicionar
+cp "$SKILL/assets/templates/env.example.template" .env.example      # 2. o par de configuração
+mkdir -p scripts/scan
+cp "$SKILL"/assets/scripts/*.sh scripts/scan/                        # 3. os scanners passam a morar no app
+bash scripts/scan/scan-secrets.sh                                    # 4. varrer o que existe em disco
+git add -A && git status --short                                     # 5. LER a lista antes de commitar
 git commit -m "chore: estrutura inicial do projeto"
 gh repo create meu-projeto --private --source=. --remote=origin --push
 ```
+
+`<caminho-da-skill>` é a pasta onde a skill está instalada:
+`.claude/skills/development-pattern-for-web-apps`,
+`.agents/skills/development-pattern-for-web-apps`, ou a pasta do plugin. Depois do passo 3,
+todo comando de varredura do app usa `bash scripts/scan/<scanner>.sh`, e os quatro scanners
+ficam versionados no repositório do app.
 
 ---
 
@@ -49,7 +58,7 @@ Antes de mudar a visibilidade de qualquer repositório:
 
    ```bash
    git log --all --full-history --patch | \
-     bash skills/development-pattern-for-web-apps/assets/scripts/scan-secrets.sh --stdin
+     bash scripts/scan/scan-secrets.sh --stdin
    ```
 
 2. **Procure arquivos que já existiram e foram removidos:**
@@ -67,8 +76,9 @@ Antes de mudar a visibilidade de qualquer repositório:
    e-mail real, URL com token.
 5. **Confirme com o usuário, explicitamente**, que ele quer aquele repositório específico
    público. Nunca por inferência.
-6. Depois de público: ligue *Settings → Code security → Secret scanning* e *Push protection*
-   (gratuitos em repositório público).
+6. Depois de público: ligue *Secret scanning* e *Push protection* nas configurações de
+   segurança do repositório (o nome do menu muda; em 2026-10 era *Settings → Code security*).
+   Os dois são gratuitos em repositório público.
 
 Não espere o repositório virar público para ter push protection. Em repositório privado,
 a push protection do repositório "requires GitHub Secret Protection to be enabled"
@@ -76,7 +86,7 @@ a push protection do repositório "requires GitHub Secret Protection to be enabl
 conferido em 2026-10-10): se o plano da conta ou da organização tiver, ligue desde o
 primeiro push. Ela bloqueia o push que contém um segredo reconhecido; quem tem permissão
 de escrita pode contornar o bloqueio informando um motivo, e cada contorno gera um alerta.
-É uma camada a mais, não substitui o `scan-secrets.sh` no hook.
+É uma camada a mais, não substitui o `scripts/scan/scan-secrets.sh` no hook.
 
 ---
 
@@ -116,26 +126,38 @@ quarenta arquivos mudam antes de alguém olhar. Quando algo quebra no meio, não
 de volta, e o diff é grande demais para ser lido de verdade (R12).
 
 - **Fatie a tarefa antes de começar.** Cada fatia cabe num commit que se descreve numa
-  linha: a migração, depois a Server Action, depois a tela, depois os casos de teste.
-- **Commite a cada passo verde.** Passo verde é `npm run build` e os testes da fatia
-  passando. Esse commit é o ponto de volta: se o próximo passo der errado,
+  linha: a migração, depois a Server Action, depois a tela.
+- **Cada fatia leva o próprio teste unitário.** A lógica que a fatia acrescenta entra no
+  mesmo commit que o teste dela (R20): não existe uma fatia "os testes" deixada para o fim.
+- **Commite a cada passo verde.** Passo verde é `npm run build` e `npm test` passando, com o
+  teste da fatia incluído. Esse commit é o ponto de volta: se o próximo passo der errado,
   `git restore .` (descarta o que não foi commitado) ou `git revert <hash>` (desfaz um
   commit já feito) devolvem o projeto a um estado que funcionava.
 - **Não acumule.** Se o diff não commitado passou de algumas centenas de linhas ou de um
   punhado de arquivos, pare, verifique e commite o que está verde antes de seguir.
 - **Ramo de trabalho, não `main`.** Os commits pequenos vivem em `feat/<slug>` e chegam a
   `main` pelo merge, depois da validação (§4).
+- **Cada papel commita o que é dele, no mesmo ramo** ([squad-multiagente.md](squad-multiagente.md)).
+  O desenvolvedor commita o código com o teste unitário. O commit `test(qa)` é do **papel de
+  QA**: os testes de integração e de ponta a ponta e o `qa/roteiro-de-testes.md`. O
+  documentador commita a documentação antes de o release tocar versão e data do CHANGELOG.
+  Com squad, o "no mesmo commit" da R13 lê-se "no mesmo ramo, antes do portão do push".
 
 ```
 ❌ Uma sessão inteira, um commit no fim:
    feat: anexos, ajustes no login, refatoração do db e correções diversas
 
 ✅ Fatias, cada uma verde e reversível sozinha:
-   feat(db): criar tabela anexos com RLS por dono
-   feat(anexos): Server Action que envia ao Storage com tipo e tamanho validados
-   feat(anexos): lista de anexos na tela do chamado
-   test(qa): casos CT-SEC-033 e CT-REG-012 para anexos
+   feat(db): criar tabela anexos com RLS por dono                       desenvolvedor
+   feat(anexos): validar tipo e tamanho do arquivo, com teste unitário  desenvolvedor
+   feat(anexos): Server Action que envia ao Storage                     desenvolvedor
+   feat(anexos): lista de anexos na tela do chamado                     desenvolvedor
+   test(qa): casos CT-SEC-033 e CT-REG-012 para anexos                  QA
+   docs: anexos no README e no CHANGELOG                                documentador
 ```
+
+A coluna da direita diz quem commita; ela não entra na mensagem. Num projeto sem squad, a
+mesma pessoa (ou a mesma sessão, trocando de papel) faz os commits na mesma ordem.
 
 ### Atribuição de IA: nenhuma
 
@@ -182,25 +204,39 @@ depois que a mensagem foi escrita. Por isso a defesa é mecânica, e são duas c
 
    O arquivo vai em `~/.claude/settings.json` para valer em todos os seus projetos, ou em
    `.claude/settings.json` dentro do repositório para valer só nele. Confirme os nomes contra
-   o schema da sua versão antes de confiar (R4): esta lista foi conferida em 07/09/2026.
+   o schema da sua versão antes de confiar (R4): esta lista foi conferida em 2026-09-07.
 
 2. **Instale o hook**, que pega o que passar da configuração:
 
    ```bash
-   cp skills/development-pattern-for-web-apps/assets/templates/commit-msg.template \
-      .git/hooks/commit-msg
+   cp "<caminho-da-skill>/assets/templates/commit-msg.template" .git/hooks/commit-msg
    chmod +x .git/hooks/commit-msg
    ```
+
+   `<caminho-da-skill>` é o mesmo do §1.
 
 O hook roda depois de a mensagem estar pronta, que é exatamente onde o trailer automático
 aparece. Ele recusa o commit e mostra a linha ofensora.
 
 ### Auditar o que já foi commitado
 
+Um padrão só, usado na auditoria e na limpeza, para as duas nunca divergirem. Ele não
+diferencia maiúsculas de minúsculas e só casa linha que **nomeia uma ferramenta de IA**: o
+`Co-authored-by:` de uma pessoa não casa e não é apagado.
+
 ```bash
-git log --format='%h %s' --grep='Co-Authored-By' --grep='Generated with' --grep='Claude-Session'
-git log --all --format='%b' | grep -inE 'co-authored-by|generated with|claude\.ai/code'
+IA='claude|anthropic|copilot|cursor|gpt|gemini'
+PADRAO="^(co-authored-by|assisted-by):.*($IA)|generated with .*($IA)|^claude-session:|claude\.ai/code"
+
+# as linhas ofensoras, em todos os ramos e tags locais
+git log --branches --tags --format='%B' | grep -inE "$PADRAO"
+# os commits que as contêm
+git log --branches --tags -i -E --grep="$PADRAO" --format='%h %s'
 ```
+
+As duas saídas vazias: nada a limpar. Os nomes de ferramenta são os mesmos do hook
+`commit-msg`, sem a alternativa solta `AI` que ele traz (ela casaria nome de pessoa); se
+você acrescentar um nome lá, acrescente aqui.
 
 Encontrou em histórico já publicado? Limpar exige reescrever o histórico, o que muda todos
 os hashes. A ferramenta recomendada é `git filter-repo`, que quase nunca vem instalada
@@ -208,14 +244,33 @@ os hashes. A ferramenta recomendada é `git filter-repo`, que quase nunca vem in
 repositório pequeno:
 
 ```bash
-git filter-branch -f --msg-filter \
-  'grep -vE "^(Co-Authored-By|Claude-Session|Assisted-By):" || true' -- --all
+# 0. Cópia de segurança de TUDO, fora do repositório, antes de qualquer reescrita.
+git bundle create ../antes-da-limpeza.bundle --all
+
+# 1. Reescreve as mensagens dos ramos e das tags locais: sai só a linha que casa com o padrão.
+#    git stripspace remove as linhas em branco que sobram no fim da mensagem.
+git filter-branch -f --msg-filter "grep -viE '$PADRAO' | git stripspace" \
+  --tag-name-filter cat -- --branches --tags
+
+# 2. Confira: os dois comandos de auditoria acima agora saem vazios.
+
+# 3. Publique ramo por ramo, só depois do sim da pessoa.
 git push --force-with-lease origin <ramo>
 ```
 
-Num repositório pessoal sem forks e sem release publicado o custo é baixo. Ainda assim, o
-force-push apaga o histórico antigo para qualquer clone que já exista, então é decisão
-consciente: vale mais impedir daqui para a frente do que reescrever o passado.
+Receita executada em 2026-11-28 com `git` 2.43.0, num repositório de teste com quatro
+commits: saíram `Co-Authored-By: Claude`, `CO-AUTHORED-BY: GitHub Copilot`, `🤖 Generated
+with [Claude Code]`, `Claude-Session:` e `Assisted-By: Copilot`; ficou a linha
+`co-authored-by:` de uma pessoa. Dois detalhes vistos no teste: o `filter-branch` guarda os
+commits antigos em `refs/original/`, por isso a auditoria usa `--branches --tags` e não
+`--all` (com `--all` ela continuaria achando as linhas antigas); e as tags reescritas
+precisam ser enviadas de novo, uma a uma, com `git push --force origin <tag>`.
+
+**Esta é a única exceção ao "`git push --force` em `main`: nunca" do §4.** Reescrever um ramo
+já publicado, `main` inclusive, é decisão da pessoa, nunca do agente, tomada caso a caso e
+com o bundle de backup feito antes. Num repositório pessoal sem forks e sem release publicado
+o custo é baixo. Ainda assim, o force-push apaga o histórico antigo para qualquer clone que
+já exista, então vale mais impedir daqui para a frente do que reescrever o passado.
 
 ---
 
@@ -230,23 +285,38 @@ fix/<slug>      uma correção
 ```
 
 - Nunca faça commit direto em `main` de algo que não passou pela Fase 4 (validação).
-- Só faça merge com o `scan-secrets.sh` limpo e o roteiro de QA verde para os casos que
-  cobrem a mudança.
-- `git push --force` em `main`: nunca. Em ramo de trabalho seu: use `--force-with-lease`.
+- Só faça merge com o `scripts/scan/scan-secrets.sh` limpo e o roteiro de QA verde para os
+  casos que cobrem a mudança.
+- `git push --force` em `main`: nunca. Em ramo de trabalho seu: use `--force-with-lease`. A
+  única exceção é a limpeza de histórico do §3, decidida pela pessoa e com backup antes.
+- **Uma worktree por escritor em paralelo.** Dois contextos escrevendo ao mesmo tempo na
+  mesma pasta se atropelam: um sobrescreve o arquivo do outro e o `git status` de um mostra
+  o trabalho pela metade do outro. Cada desenvolvedor em paralelo trabalha no próprio ramo e
+  na própria pasta (`git worktree add ../meu-projeto-anexos -b feat/anexos`). No Claude Code,
+  o líder passa `isolation: worktree` na chamada de cada desenvolvedor em paralelo, e é o
+  líder quem junta os ramos no ramo de trabalho, antes da validação
+  ([squad-multiagente.md](squad-multiagente.md)). Quem só lê (QA, segurança, revisor) não
+  precisa de worktree.
 
 ---
 
 ## 5. O que nunca é versionado
 
 ```
-.env, .env.local, .env*.local, .env.production          credenciais
-*.sql, *.sql.gz, dumps/, backups/                       dados reais de usuários
+.env* (menos .env.example)                              credenciais, inclusive o VERCEL_TOKEN em .env
+*.sql, *.sql.gz, dumps/, backups/                       dados reais de usuários (duas exceções, abaixo)
 node_modules/                                           reprodutível pelo lockfile
 .next/, out/, dist/, build/, .vercel/                   artefato de build e vínculo local
 uploads/, public/uploads/                               conteúdo enviado por usuários
 *.log                                                   pode conter dado sensível
 .DS_Store, Thumbs.db                                    lixo de sistema
 ```
+
+**As duas exceções ao `*.sql`** são versionadas de propósito, e o
+[`gitignore.nextjs.template`](../assets/templates/gitignore.nextjs.template) já as libera
+com `!supabase/migrations/*.sql` e `!supabase/seed.sql`: as migrações (R10) e o seed de dados
+iniciais, que não contêm dado real nem senha. Todo outro `.sql` (dump, backup, exportação)
+fica fora do repositório. O template ignora `.env*` inteiro e libera só o `.env.example`.
 
 **Versione o lockfile** (`package-lock.json`, ou o do gerenciador que o projeto usa): eles são o que torna a
 instalação reproduzível e o que permite auditar dependências.
@@ -285,13 +355,18 @@ bucket privado ([entrada-e-saida-seguras.md](entrada-e-saida-seguras.md)). `uplo
 ## 6. Checklist antes de todo push
 
 - [ ] `git status --short` lido, linha por linha: nada inesperado no staging
-- [ ] `git diff --cached` lido pelo agente, não só rodado
-- [ ] `scan-secrets.sh --stdin` limpo sobre o conteúdo staged
-- [ ] `scan-sql-injection.sh` limpo
+- [ ] Diff **lido**, não só rodado, por quem abre o portão: o líder (a sessão principal) e a
+      pessoa. No pré-commit, `git diff --cached`; num ramo já commitado, `git diff main...HEAD`
+- [ ] `git diff --cached | bash scripts/scan/scan-secrets.sh --stdin` limpo no pré-commit; num
+      ramo já commitado, `git diff main...HEAD | bash scripts/scan/scan-secrets.sh --stdin`
+- [ ] `bash scripts/scan/scan-sql-injection.sh` e `bash scripts/scan/scan-linguagem.sh` limpos
+- [ ] `bash scripts/scan/scan-doc-sync.sh` lido (`--head` num ramo já commitado)
 - [ ] `package-lock.json` no mesmo commit que mudou o `package.json`; nunca apagado e
       regenerado do zero
-- [ ] Commits pequenos, um assunto cada, cada um com o build verde
+- [ ] Commits pequenos, um assunto cada, cada um com o build verde e o teste unitário da fatia
+- [ ] Nenhuma atribuição de IA: os dois comandos de auditoria do §3 saem vazios
 - [ ] Checklist de revisão (R12) executado
-- [ ] Versão subida no `package.json`, CHANGELOG e README atualizados no mesmo commit (R13)
+- [ ] Versão subida no `package.json`, CHANGELOG e README atualizados no mesmo ramo, antes
+      deste portão (R13); sem squad, no mesmo commit
 - [ ] Visibilidade do repositório confirmada como privada (ou público consciente)
 - [ ] ⛔ Aprovação do usuário obtida, com a versão nomeada

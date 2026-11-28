@@ -28,8 +28,21 @@ código **atual** e com o código **anterior**. O resto deste documento é como 
 
 ## 1. Arquivos, registro e o Supabase CLI
 
-O runner de migração é o próprio **Supabase CLI** (pacote `supabase`, 2.120.0, conferido em
-2026-10-10). Não escreva um runner seu.
+O runner de migração é o próprio **Supabase CLI** (pacote `supabase`, 3.4.0, conferido em
+2026-11-28). Não escreva um runner seu.
+
+**O alvo de cada comando, na 3.x.** `db push`, `db dump`, `db reset`, `migration list` e
+`migration repair` agem no banco **local** por padrão. Para o projeto hospedado, o alvo vai
+escrito no comando: `--remote` é o projeto vinculado à pasta (o de Development), e
+`--remote=SEU-PROJECT-REF-DE-PRODUCAO` nomeia produção sem refazer o vínculo. Mudança em
+projeto hospedado pede confirmação, com "não" como resposta padrão; sem terminal
+interativo o CLI exige `--yes`, que esta skill **nunca** põe em script: a confirmação é o
+portão (R14), e quem responde é a pessoa, no terminal dela (conferido com `--help` em
+`supabase` 3.4.0, 2026-11-28).
+
+> Projeto preso ao CLI 2.x: lá o alvo padrão desses comandos era o projeto vinculado, e a
+> flag era `--linked`. Na 3.x, `--linked` e `--local` estão depreciadas: não use nenhuma
+> das duas.
 
 ```
 supabase/
@@ -65,8 +78,12 @@ supabase/
   painel, por exemplo). Traga a mudança para um arquivo; `supabase migration repair` só
   corrige o registro, "it does not apply or revert any SQL" (página de migrações acima).
 
+As citações de código-fonte e as mensagens de erro desta seção foram lidas na tag
+`v2.120.0`, em 2026-10-10, e **não foram relidas na 3.4.0**: confira o comportamento num
+banco local antes de depender dele.
+
 ```bash
-npm install --save-dev supabase           # supabase@2.120.0: o CLI vira dependência do projeto
+npm install --save-dev supabase           # supabase@3.4.0: o CLI vira dependência do projeto
 npx supabase init                         # cria supabase/config.toml
 npx supabase migration new schema_inicial # cole schema.sql.template
 npx supabase migration new politicas_rls  # cole politicas-rls.sql.template
@@ -74,20 +91,28 @@ npx supabase migration new politicas_rls  # cole politicas-rls.sql.template
 
 ```json
 "scripts": {
-  "db:migrate":       "supabase db push",
-  "db:migrate:check": "supabase db push --dry-run",
-  "db:status":        "supabase migration list",
-  "db:reset:local":   "supabase db reset"
+  "db:migrate":          "supabase db push --remote",
+  "db:migrate:conferir": "supabase db push --remote --dry-run",
+  "db:status":           "supabase migration list --remote",
+  "db:reset:local":      "supabase db reset"
 }
 ```
 
+Os quatro scripts são o recorte de banco do bloco completo, que está em
+[bootstrap-do-ambiente.md](bootstrap-do-ambiente.md) §1. `db:migrate` aplica as migrações
+pendentes no projeto **vinculado** (Development) e pede confirmação; `db:migrate:conferir`
+lista o que seria aplicado, sem aplicar; `db:status` põe lado a lado os arquivos locais e o
+histórico do projeto vinculado. Nenhum deles alcança produção: lá o alvo é nomeado no
+comando (seção 3).
+
 `db:reset:local` apaga e recria o banco **local** (o do `supabase start`), reaplica todas as
-migrações e roda `supabase/seed.sql`. Contra o projeto remoto, `supabase db reset --linked`
-existe e apaga produção: nunca em script, nunca aprovado em lote
+migrações e roda `supabase/seed.sql`. O único jeito de recriar o banco nesta skill é
+`npm run db:reset:local`. `supabase db reset --remote` existe e **apaga o banco do projeto
+hospedado**: nunca em script, nunca aprovado em lote
 ([agentes-e-ferramentas-de-ia.md](agentes-e-ferramentas-de-ia.md)).
 
 O que o CLI faz ao aplicar um arquivo (código de `pkg/migration/file.go`, `ExecBatch`, tag
-`v2.120.0`, lido em 2026-10-10; não executado aqui):
+`v2.120.0`, lido em 2026-10-10; não executado aqui e não relido na 3.4.0):
 
 | Situação | Comportamento |
 | --- | --- |
@@ -95,18 +120,18 @@ O que o CLI faz ao aplicar um arquivo (código de `pkg/migration/file.go`, `Exec
 | Erro no meio de um arquivo | O lote inteiro volta, a versão não é registrada, os arquivos seguintes não rodam |
 | `CREATE INDEX CONCURRENTLY`, `DROP INDEX CONCURRENTLY`, `REINDEX ... CONCURRENTLY`, `VACUUM` | Executados **fora** do lote (`isPipelineIncompatible`). O que veio antes deles no arquivo já foi gravado: por isso eles ficam sozinhos num arquivo (seção 5) |
 | Arquivo aplicado foi editado | Nada: o CLI não compara conteúdo (veja acima) |
-| Conexão | `supabase link --project-ref SEU-PROJETO-REF` grava o vínculo; `db push`, `migration list` e `db dump` usam `--linked` por padrão ou `--db-url` |
+| Conexão | `supabase link --project-ref SEU-PROJECT-REF` grava o vínculo com o projeto de **Development**, uma vez, e ele nunca é trocado para produção. `db push`, `migration list` e `db dump` agem no banco **local** por padrão; `--remote` aponta para o projeto vinculado e `--remote=<ref>` para outro projeto, nomeado (conferido com `--help` em `supabase` 3.4.0, 2026-11-28) |
 
 ---
 
 ## 2. Expand → migrate → contract
 
-Toda mudança que **quebraria** o código anterior é dividida em releases. Cada release é
-compatível com o anterior, então cada um pode ser revertido.
+Toda mudança que **quebraria** o código anterior é dividida em **três releases**. Cada
+release é compatível com o anterior, então cada um pode ser revertido.
 
 | Fase | O que a migração faz | O que o código faz |
 | --- | --- | --- |
-| **Expand** | Só **acrescenta**: tabela, coluna nullable ou com `DEFAULT`, índice | Escreve no velho **e** no novo; lê do velho (ou do novo com fallback) |
+| **Expand** | Só **acrescenta**: tabela, coluna nullable ou com `DEFAULT`, índice | Escreve no velho **e** no novo; lê do novo, com retorno para o velho |
 | **Migrate** | Copia os dados (backfill); restrições no novo; afrouxa o velho | Lê e escreve só no novo |
 | **Contract** | **Remove** o velho (`DROP COLUMN`, `DROP TABLE`) | Nada muda: já não usava |
 
@@ -177,7 +202,7 @@ do `drop`.
 
 ```sql
 -- supabase/migrations/20261201090000_perfis_nome_contract.sql
--- ⚠️ Destrutiva. Antes: backup do dia ou `supabase db dump` (seção 4).
+-- ⚠️ Destrutiva. Antes: os três dumps de produção, com --remote=<ref> (seção 3).
 create or replace function public.criar_perfil_do_usuario() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
@@ -210,11 +235,16 @@ constraint): o arquivo só é seguro porque o CLI o aplica num lote só, tudo ou
 A ordem é sempre **migração antes do código que depende dela**. Como a migração é
 compatível com o código anterior, o intervalo entre as duas não quebra nada.
 
-### Local: `supabase start` e `supabase db reset`
+### Local: `supabase start` e `npm run db:reset:local`
 
 `npx supabase start` sobe o Supabase inteiro em containers (exige Docker);
 `npm run db:reset:local` reaplica as migrações do zero e roda `supabase/seed.sql`. É ali
 que toda migração nova roda pela primeira vez, duas vezes seguidas (CT-MIG-001).
+
+### Development: o projeto vinculado
+
+`npm run db:migrate:conferir` mostra o que está pendente no projeto de Development;
+`npm run db:migrate` aplica, depois da confirmação que o CLI pede.
 
 ### Preview: banco próprio, nunca o de produção
 
@@ -239,34 +269,40 @@ experimental vira alteração de produção sem revisão.
 
 ### Produção: backup, migração, promoção
 
+A pasta continua vinculada ao projeto de **Development**: o vínculo **nunca** é refeito
+para produção. Produção é nomeada em cada comando, pelo ref dela.
+
 ```bash
-# 1. Vínculo com o projeto de produção (uma vez por máquina; pede a senha do banco)
-npx supabase link --project-ref SEU-PROJETO-REF
+# 1. O alvo, nomeado uma vez e repetido em todo comando
+REF=SEU-PROJECT-REF-DE-PRODUCAO
 
 # 2. Backup imediatamente antes (seção 4). No Free, este é o ÚNICO backup.
-npx supabase db dump --linked -f backups/antes-1.5.0-schema.sql
-npx supabase db dump --linked -f backups/antes-1.5.0-dados.sql --use-copy --data-only
+npx supabase db dump --remote=$REF -f backups/antes-<versao>-schema.sql
+npx supabase db dump --remote=$REF -f backups/antes-<versao>-dados.sql --data-only --use-copy
+npx supabase db dump --remote=$REF -f backups/antes-<versao>-papeis.sql --role-only
 
 # 3. O que vai rodar: Local x Remote, e o ensaio sem aplicar
-npx supabase migration list --linked
-npx supabase db push --dry-run
+npx supabase migration list --remote=$REF
+npx supabase db push --remote=$REF --dry-run
 
-# 4. Aplicar
-npx supabase db push
+# 4. Aplicar. O CLI pede confirmação: leia o que ele lista e responda
+npx supabase db push --remote=$REF
 
 # 5. Só agora o código novo vai ao ar
 vercel promote https://SEU-DEPLOYMENT-DE-PREVIEW.vercel.app
 ```
 
-Flags de `link`, `db dump`, `migration list` e `db push` conferidas em
-[supabase.com/docs/reference/cli](https://supabase.com/docs/reference/cli/supabase-db-push)
-em 2026-10-10. A pasta `backups/` tem dado de produção: **fora do Git** (acrescente ao
-`.gitignore`) e fora da máquina assim que possível, num armazenamento com acesso restrito.
+Três cuidados com o `db dump`: **sem** `--remote` ele copia o banco local, o que nunca é
+backup; sem `--data-only` ele grava só o schema, por isso os dados são um arquivo à parte;
+e os papéis saem com `--role-only`. Flags de `db dump`, `migration list` e `db push`
+conferidas com `--help` em `supabase` 3.4.0, 2026-11-28. A pasta `backups/` tem dado de
+produção: **fora do Git** (o `gitignore.nextjs.template` já ignora `backups/`; confira com
+`git check-ignore -v backups/`) e fora da máquina assim que possível,
+num armazenamento com acesso restrito.
 
-Migrar produção dentro do build também funciona, **desde que** a R10 seja respeitada: o
-build roda antes de o deployment receber tráfego, então por alguns minutos o código antigo
-atende sobre o schema novo, que é exatamente o cenário que a compatibilidade cobre. O que
-não pode é migração destrutiva no build: o contract roda à mão, com o backup da etapa 2.
+**Migração nunca roda dentro do build**, nem a aditiva. No build ela rodaria sem portão,
+sem backup e em cada deploy de Preview. Quem aplica é uma pessoa, com os comandos acima,
+antes da promoção.
 
 ---
 
@@ -280,7 +316,7 @@ comprometida e exclusão por engano, não só `DROP`.
 
 | Plano do Supabase | Backup automático | O que fazer |
 | --- | --- | --- |
-| **Free** | **Nenhum** descrito na documentação, que recomenda: "free tier plan projects regularly export their data using the Supabase CLI `db dump` command" | `supabase db dump` agendado (ao menos semanal e antes de toda migração), guardado **fora** do Supabase e fora do repositório |
+| **Free** | **Nenhum** descrito na documentação, que recomenda: "free tier plan projects regularly export their data using the Supabase CLI `db dump` command" | Os três dumps da seção 3 (`supabase db dump --remote=<ref>`), agendados (ao menos semanais e antes de toda migração), guardados **fora** do Supabase e fora do repositório |
 | **Pro** | "Pro Plan projects can access the last 7 days of daily backups" | Dump antes de migração destrutiva, porque o diário pode ter até 24 h |
 | **Team** | 14 dias de backups diários | Idem |
 | **PITR** | Add-on pago, "Pro, Team and Enterprise", que exige "at least a Small compute add-on" | Para quem não pode perder um dia de dados |
@@ -301,10 +337,12 @@ documentação de backup pelo CLI
 ([supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)):
 
 ```bash
-# Origem: o projeto linkado (produção). Três arquivos: papéis, schema, dados.
-npx supabase db dump --linked -f backups/papeis.sql --role-only
-npx supabase db dump --linked -f backups/schema.sql
-npx supabase db dump --linked -f backups/dados.sql --use-copy --data-only \
+# Origem: produção, nomeada pelo ref (a pasta segue vinculada a Development).
+# Três arquivos: papéis, schema, dados.
+REF=SEU-PROJECT-REF-DE-PRODUCAO
+npx supabase db dump --remote=$REF -f backups/papeis.sql --role-only
+npx supabase db dump --remote=$REF -f backups/schema.sql
+npx supabase db dump --remote=$REF -f backups/dados.sql --data-only --use-copy \
   -x "storage.buckets_vectors" -x "storage.vector_indexes"
 
 # Destino: o projeto DESCARTÁVEL. A URL vem de um arquivo fora do Git, nunca digitada
@@ -342,7 +380,7 @@ novo ou o antigo.
 | Problema | Por quê | Faça assim |
 | --- | --- | --- |
 | `CREATE INDEX` bloqueia escrita durante a criação | lock que impede `INSERT`/`UPDATE` | `CREATE INDEX CONCURRENTLY`, **sozinho** num arquivo de migração |
-| `CONCURRENTLY` dentro de transação | Postgres recusa: `CREATE INDEX CONCURRENTLY cannot run inside a transaction block` (testado em 17.11) | o CLI 2.120.0 já o executa fora do lote (seção 1); o que vem antes dele no arquivo não volta se ele falhar |
+| `CONCURRENTLY` dentro de transação | Postgres recusa: `CREATE INDEX CONCURRENTLY cannot run inside a transaction block` (testado em 17.11) | o CLI já o executa fora do lote (código lido na 2.120.0, seção 1); o que vem antes dele no arquivo não volta se ele falhar |
 | `CONCURRENTLY` falhou no meio | o índice fica `INVALID` | `DROP INDEX CONCURRENTLY IF EXISTS ...` e rode de novo |
 | `SET NOT NULL` varre a tabela com lock exclusivo | precisa provar que nenhuma linha é nula | `CHECK (...) NOT VALID` + `VALIDATE CONSTRAINT`, como no exemplo da seção 2 |
 | `UPDATE` de backfill em milhões de linhas | uma transação gigante, lock longo, WAL enorme | lotes (`WHERE id BETWEEN ...`) em migrações ou script à parte |
@@ -369,25 +407,29 @@ um release tiver migração. CT-MIG-010 é de exemplo, no `spec.template.md`.
 
 | ID | Caso | Como verificar | Esperado |
 | --- | --- | --- | --- |
-| CT-MIG-001 | Banco vazio | `npx supabase db reset` num banco local vazio | todas aplicadas em ordem; cada uma uma vez em `supabase_migrations.schema_migrations` |
-| CT-MIG-002 | Banco com dados | restaurar um dump de produção num projeto descartável e aplicar as migrações novas com `npx supabase db push` | aplicadas sem erro; contagem de linhas preservada |
-| CT-MIG-003 | Nada pendente | `npx supabase db push --dry-run` depois de aplicar | nenhuma migração pendente; nada falha |
+| CT-MIG-001 | Banco vazio | `npm run db:reset:local` com o Supabase local no ar | todas aplicadas em ordem; cada uma uma vez em `supabase_migrations.schema_migrations` |
+| CT-MIG-002 | Banco com dados | restaurar um dump de produção num projeto descartável e aplicar as migrações novas com `npx supabase db push --remote=SEU-PROJECT-REF-DESCARTAVEL` | aplicadas sem erro; contagem de linhas preservada |
+| CT-MIG-003 | Nada pendente | `npm run db:migrate:conferir` depois de `npm run db:migrate` | nenhuma migração pendente; nada falha |
 | CT-MIG-004 | Rollback do código | deployment **anterior**, ligado ao banco já migrado: rodar a suíte de fumaça | fumaça inteira passa |
 | CT-MIG-005 | Falha no meio | migração com erro proposital, num banco local ou descartável | não registrada; nenhuma alteração pela metade; as seguintes não rodam |
 | CT-MIG-006 | Arquivo aplicado editado | `git diff --name-status <tag-do-release-anterior> -- supabase/migrations/` | só linhas `A` (arquivo novo); nenhuma migração já aplicada foi editada (o CLI não acusaria) |
-| CT-MIG-007 | Backup existe | antes de migrar produção | backup do dia existe (painel em *Database > Backups*, ou `supabase db dump` guardado fora); caminho de volta escrito |
+| CT-MIG-007 | Backup existe | antes de migrar produção | backup do dia existe (painel em *Database > Backups*, ou os três dumps com `--remote=<ref>` guardados fora); caminho de volta escrito |
 | CT-MIG-008 | Preview isolado | criar registro no preview, procurar em produção (só leitura) | não aparece; produção não tem a migração nova em `supabase_migrations.schema_migrations` |
 | CT-MIG-009 | Compatível com o release anterior | ler as migrações do release | nenhum `DROP`/`RENAME` de algo que a versão anterior usa |
-| CT-MIG-011 | Restauração ensaiada (P14) | restaurar o último backup (ou o `supabase db dump`) num projeto descartável e rodar a suíte de fumaça contra ele | restaura sem erro, a fumaça passa, e o tempo da restauração fica anotado no registro de execução |
+| CT-MIG-011 | Restauração ensaiada (P14) | restaurar o último backup (ou os dumps feitos com `--remote=<ref>`) num projeto descartável e rodar a suíte de fumaça contra ele | restaura sem erro, a fumaça passa, e o tempo da restauração fica anotado no registro de execução |
 
 ---
 
 ## 7. Checklist antes de promover para produção
 
 ```bash
-npm run db:status                              # supabase migration list: Local x Remote
-npm run db:migrate:check                       # supabase db push --dry-run
-bash skills/development-pattern-for-web-apps/assets/scripts/scan-sql-injection.sh
+npm run db:status                              # supabase migration list --remote: Local x Remote
+npm run db:migrate:conferir                    # supabase db push --remote --dry-run
+bash scripts/scan/scan-sql-injection.sh
+
+# os dois primeiros olham o projeto vinculado (Development); para produção, o alvo nomeado:
+npx supabase migration list --remote=SEU-PROJECT-REF-DE-PRODUCAO
+npx supabase db push --remote=SEU-PROJECT-REF-DE-PRODUCAO --dry-run
 ```
 
 - [ ] Cada mudança de schema é um arquivo novo em `supabase/migrations/`, criado por
@@ -400,10 +442,12 @@ bash skills/development-pattern-for-web-apps/assets/scripts/scan-sql-injection.s
 - [ ] Migração destrutiva: versão MAJOR, `CHANGELOG.md` diz até qual release o rollback é seguro.
 - [ ] Preview usa Supabase Branching ou projeto separado; nenhum preview aponta para o banco
       de produção (CT-MIG-008).
-- [ ] Backup do dia conferido, ou `supabase db dump` feito imediatamente antes, guardado
-      fora do Git (CT-MIG-007).
+- [ ] Backup do dia conferido, ou os três dumps (schema, dados com `--data-only --use-copy`,
+      papéis) feitos com `--remote=<ref de produção>` imediatamente antes, guardados fora do
+      Git (CT-MIG-007).
 - [ ] A restauração foi ensaiada nos últimos três meses, com o tempo anotado (P14, CT-MIG-011).
-- [ ] Migração aplicada **antes** de `vercel promote` (ou no build, se não destrutiva).
+- [ ] Migração aplicada à mão, com `--remote=<ref de produção>`, **antes** de `vercel promote`;
+      nunca dentro do build, e a pasta segue vinculada a Development.
 - [ ] Índice em tabela grande com `CONCURRENTLY`, sozinho no arquivo.
 - [ ] Tempo da migração medido num projeto descartável com volume real.
 - [ ] Casos CT-MIG do release executados e registrados no roteiro de testes.

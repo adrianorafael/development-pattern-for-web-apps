@@ -12,6 +12,12 @@ quê, e metade delas era desnecessária.
 O ciclo correto é: **ler o log → reproduzir localmente → corrigir → provar localmente →
 um push → confirmar o deploy.** Uma volta, não cinco.
 
+**Quem é dono do ciclo (R19).** O papel de **release** conduz: obtém o log, classifica,
+reproduz e prova. A correção de código é de quem escreve (o desenvolvedor, ou o líder em
+N1) e o **QA** (em N1, o `verificador`) reverifica o preview verde antes de o ciclo ser
+dado por fechado. Sem squad, é a mesma ordem numa sessão só, com a reverificação num
+contexto que não escreveu a correção.
+
 ---
 
 ## 1. Conectar à conta da Vercel
@@ -31,21 +37,27 @@ npm i -g vercel            # ou use npx vercel, sem instalar
 vercel link                # associa esta pasta a um projeto da conta
 ```
 
-O token vai por variável de ambiente, **nunca em arquivo versionado** (R1):
+O token vai por variável de ambiente, **nunca em arquivo versionado** (R1) e **nunca em
+`--token` na linha de comando**, onde ele aparece na lista de processos da máquina. Ele
+vive em **`.env`**, não em `.env.local`: o `vercel env pull` sobrescreve o `.env.local`. A
+linha `.env*` do `.gitignore` ignora os dois.
 
 ```bash
-# .env: gitignored. Crie o token em Vercel → Settings → Tokens.
+# .env: ignorado pelo Git. Crie o token em Vercel → Settings → Tokens.
 VERCEL_TOKEN="SEU-TOKEN-DA-VERCEL"
 VERCEL_ORG_ID="SEU-ORG-ID"          # aparece em .vercel/project.json após o link
 VERCEL_PROJECT_ID="SEU-PROJECT-ID"
 ```
 
 ```bash
-# Carrega sem ecoar: o valor não aparece no terminal, no log nem na conversa com o agente.
-# Nunca `cat .env`, `echo "$VERCEL_TOKEN"` nem `set -x` aqui (R1, "Segredo não passa pela
-# conversa" em segredos-e-configuracao.md). O CLI também lê VERCEL_TOKEN do ambiente.
+# ❌ o token fica visível na lista de processos, para qualquer programa da máquina
+vercel ls --token "SEU-TOKEN-DA-VERCEL"
+
+# ✅ carrega sem ecoar: o valor não aparece no terminal, no log nem na conversa com o
+# agente. O CLI lê VERCEL_TOKEN do ambiente. Nunca `cat .env`, `echo "$VERCEL_TOKEN"` nem
+# `set -x` aqui (R1, "Segredo não passa pela conversa" em segredos-e-configuracao.md).
 export VERCEL_TOKEN="$(grep -m1 '^VERCEL_TOKEN=' .env | cut -d= -f2- | tr -d '"')"
-vercel ls --token "$VERCEL_TOKEN"
+vercel ls
 ```
 
 `.vercel/` entra no `.gitignore`, ele guarda o vínculo com o projeto e, dependendo da
@@ -57,43 +69,49 @@ só para isso.
 
 ### c) API REST: quando o CLI não está disponível
 
-```bash
-curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" \
-  "https://api.vercel.com/v6/deployments?projectId=$VERCEL_PROJECT_ID&limit=5"
-```
-
-> ⚠️ **Os números de versão dos endpoints mudam** (`v6`, `v13`, `v3`…) e não foram
-> verificados nesta redação. Antes de usar, confirme em `vercel.com/docs/rest-api` e anote a
-> data no registro de evidências (R4).
+A Vercel tem uma API REST com os mesmos dados (lista de deploys, eventos de build). Esta
+referência **não traz exemplo dela**: os caminhos e os números de versão dos endpoints não
+foram conferidos (**não conferido**). Se for o único caminho, leia a página do endpoint em
+`vercel.com/docs/rest-api` na sessão, anote a URL e a data no registro de evidências (R4), e
+mande o token no cabeçalho `Authorization`, lido do ambiente, nunca escrito no comando.
 
 Os subcomandos e opções do CLI citados nesta referência (`link`, `ls`, `pull --environment`,
-`build`, `build --prod`, `inspect --logs`, `logs`, `promote`, `rollback`, `redeploy`,
-`env pull`) foram conferidos no pacote: *verificado em vercel 63.1.2, 2026-10-10*
-(`dist/root-help-commands.mjs` e as definições de comando em `dist/chunks/`). O CLI muda
-rápido: na sua sessão, `vercel --version` e `vercel <comando> --help` antes de afirmar.
+`build`, `build --prod`, `inspect --logs`, `logs --deployment`, `promote`, `rollback`,
+`redeploy`, `env pull`) foram conferidos com `--help` em `vercel` 68.0.0, 2026-11-28. O CLI
+muda rápido: na sua sessão, `vercel --version` e `vercel <comando> --help` antes de afirmar.
 
 ---
 
 ## 2. O comando que mais importa: `vercel build`
 
 Antes de qualquer teoria sobre a falha, saiba disto: **`vercel build` reproduz o build da
-Vercel na sua máquina.** Ele não é o mesmo que `npm run build`, ele aplica a configuração do
-projeto, o mesmo runtime e a mesma sequência que o servidor usa.
+Vercel na sua máquina.** Ele não é o mesmo que `npm run build`: aplica a configuração do
+projeto e as variáveis do ambiente escolhido, na sequência que o servidor usa.
 
 ```bash
-vercel pull --environment=preview   # traz a configuração e as variáveis daquele ambiente
-vercel build                        # reproduz o build exatamente como a Vercel faria
+vercel pull --environment=preview && vercel build   # configuração e variáveis de Preview,
+                                                    #   e o build com elas
 
 # falha só em produção? o mesmo, com o ambiente de produção
-vercel pull --environment=production
-vercel build --prod
+vercel pull --environment=production && vercel build --prod
 ```
+
+Sem `--environment`, o `vercel pull` traz o ambiente **development**, e o `vercel build`
+constrói para **preview** por padrão: por isso o ambiente vai escrito no `pull` (conferido
+com `--help` em `vercel` 68.0.0, 2026-11-28).
 
 `vercel pull` é o que resolve a categoria de falha mais comum: **a variável de ambiente que
 existe na sua máquina e não existe no ambiente da Vercel**, ou o contrário.
 
-Se `vercel build` passa e o deploy falha, a diferença está no ambiente, não no código: vá
-para a seção 5.
+⚠️ **O que o `vercel build` local não reproduz: a caixa dos nomes de arquivo.** O build da
+Vercel roda em Linux, com sistema de arquivos que diferencia maiúsculas de minúsculas; macOS
+e Windows, por padrão, não diferenciam. Um `import './Botao'` para o arquivo `botao.tsx`
+passa no `vercel build` dessas máquinas e falha no deploy com `Module not found`. Para essa
+classe de falha a prova é a leitura do log e a comparação do import com o nome real
+(`git ls-files | grep -i botao`), ou o build numa máquina Linux.
+
+Se `vercel build` passa e o deploy falha, a diferença está no ambiente (variável, versão do
+Node, sistema de arquivos), não na lógica do código: vá para a seção 5.
 
 ---
 
@@ -102,17 +120,30 @@ para a seção 5.
 ```
 1 OBTER      identificar o deploy que falhou e baixar o LOG COMPLETO
 2 LER        classificar a falha pela taxonomia (§4), nunca adivinhar pelo título
-3 REPRODUZIR vercel pull && vercel build   → a MESMA mensagem tem que aparecer
+3 REPRODUZIR vercel pull --environment=preview && vercel build
+             → a MESMA mensagem tem que aparecer
 4 CORRIGIR   a menor mudança que resolve a causa raiz
 5 PROVAR     vercel build limpo + tsc + lint + testes + os scanners
 6 EMPURRAR   UM push, no ramo de trabalho → deploy de preview
 7 CONFIRMAR  o preview ficou verde? Se não, volte ao passo 1 com o NOVO log
+             verde: o QA reverifica o que a correção tocou
 8 PORTÃO     ⛔ merge em main (produção) só com aprovação. R14
 ```
 
 **O passo 3 não é opcional.** Uma falha que você não conseguiu reproduzir localmente é uma
 falha que você não entendeu, e a correção é um chute. Se não reproduzir, diga isso e
-investigue a diferença de ambiente antes de tocar no código.
+investigue a diferença de ambiente antes de tocar no código. A exceção conhecida é a caixa
+dos nomes de arquivo em macOS e Windows (seção 2): ali a reprodução local não acontece, e a
+prova passa a ser o trecho do log mais o nome real do arquivo, dito no relatório.
+
+### Os pushes do ciclo e os portões
+
+Os três portões da skill continuam valendo: a spec, o push e a produção. O que autoriza os
+pushes deste ciclo é o **pedido da pessoa para diagnosticar e corrigir o build**: ele cobre
+os pushes da correção no ramo de trabalho, **no máximo três**, um por volta, cada um com a
+prova local antes. Não cobre push em `main`, não cobre mudança fora da causa raiz e não
+cobre a promoção para produção, que é outro portão. Se o build quebrou num ramo que ainda
+não passou pelo portão do push, corrija e prove localmente; o push espera o portão.
 
 ### Teto de tentativas
 
@@ -140,7 +171,7 @@ O log da Vercel é longo; a linha que importa quase sempre está **no fim, antes
 | No log | Causa raiz | Correção |
 | --- | --- | --- |
 | `Type error: ...` | `next dev` não faz checagem de tipos do projeto inteiro; o build faz | `npx tsc --noEmit` local e corrigir. **Nunca** `ignoreBuildErrors` |
-| `Module not found: Can't resolve './Botao'` | Sistema de arquivos: macOS e Windows são *case-insensitive*, o build da Vercel roda em Linux e não é | Acertar a caixa do import para bater com o nome real do arquivo |
+| `Module not found: Can't resolve './Botao'` | Sistema de arquivos: macOS e Windows são *case-insensitive*, o build da Vercel roda em Linux e não é | Acertar a caixa do import para bater com o nome real do arquivo. O `vercel build` em macOS ou Windows **não reproduz** esta falha (seção 2) |
 | `Cannot find module 'X'` | Dependência em `devDependencies` mas necessária no build, ou ausente do `package.json` | Mover para `dependencies`, ou instalar e **commitar o lockfile** |
 | `npm ci` falha / `lockfile does not match` | Lockfile desatualizado ou não versionado | `npm install`, commitar `package-lock.json` |
 | Dois lockfiles no repositório | `package-lock.json` **e** `pnpm-lock.yaml` juntos | Apagar o que não se usa; o gerenciador é detectado pelo lockfile |
@@ -171,23 +202,31 @@ silenciosa em produção.
 ## 5. Obter o log, na prática
 
 ```bash
-# 1. Qual foi o último deploy, e qual falhou?
-vercel ls --token "$VERCEL_TOKEN"
+# VERCEL_TOKEN já está no ambiente (seção 1): nenhum comando leva --token.
 
-# 2. Detalhes e log de build de um deploy específico
-vercel inspect <url-do-deploy> --logs --token "$VERCEL_TOKEN"
+# 1. Qual foi o último deploy, e qual falhou?
+vercel ls
+
+# 2. Detalhes e log de BUILD de um deploy específico
+vercel inspect <url-do-deploy> --logs
+
+# 3. Log de RUNTIME daquele deploy (só em projeto de time)
+vercel logs --deployment <id-ou-url-do-deploy>
 ```
 
-> ⚠️ Ponto que confunde: **`vercel logs` mostra log de requisição (runtime), não de build**
-> ("Display request logs for a project", vercel 63.1.2). O log de build sai por
-> `vercel inspect <url> --logs` ("Prints the build logs instead of the deployment summary")
-> ou pelo painel. Confirme com `vercel inspect --help` antes de concluir que "não há log".
+> ⚠️ Ponto que confunde: **`vercel logs` mostra log de runtime, não de build**, e só
+> funciona em projeto de time ("Team-owned projects only"; a fonte padrão é `runtime`). O
+> log de build sai por `vercel inspect <url> --logs` ("Prints the build logs instead of the
+> deployment summary") ou pelo painel (conferido com `--help` em `vercel` 68.0.0,
+> 2026-11-28). A forma e as flags do `vercel logs` já mudaram de modo incompatível entre
+> versões do CLI: rode `vercel logs --help` antes de reaproveitar um comando antigo, e
+> confirme com `vercel inspect --help` antes de concluir que "não há log".
 
 Guarde o log num arquivo e **cite no relatório o trecho exato** que fundamentou o
 diagnóstico, não parafraseie:
 
 ```bash
-vercel inspect <url> --logs --token "$VERCEL_TOKEN" > /tmp/build.log 2>&1
+vercel inspect <url> --logs > /tmp/build.log 2>&1
 tail -60 /tmp/build.log
 ```
 
@@ -239,11 +278,13 @@ agente: apresente o trade-off, proponha a alternativa correta, e espere.
 
 | Ambiente | Origem | Papel no ciclo |
 | --- | --- | --- |
-| **Preview** | cada push num ramo de trabalho | Onde o ciclo de correção acontece, livremente |
+| **Preview** | cada push num ramo de trabalho | Onde o ciclo de correção acontece: até três pushes, dentro do que o pedido de diagnóstico autorizou (seção 3) |
 | **Production** | merge em `main` | ⛔ Portão: só depois do preview verde e da aprovação (R14) |
 
-O ciclo dos passos 1 a 7 roda **sozinho no preview**. A promoção para produção é o único ponto
-que exige um "sim": é o que separa "consertar" de "publicar".
+O ciclo dos passos 1 a 7 roda no preview, dentro do que o pedido de diagnóstico autorizou
+(seção 3): até três pushes de correção no ramo de trabalho. Os três portões da skill
+continuam de pé. A promoção para produção é um deles, sempre com um "sim" próprio, que
+nomeia a versão e o alvo: é o que separa "consertar" de "publicar".
 
 ```bash
 vercel promote <url-do-deploy>    # promove um deploy existente a produção
@@ -254,7 +295,8 @@ vercel rollback <url-do-deploy>   # volta produção para um deploy anterior
 para um deploy anterior; o schema continua onde a última migração o deixou. É por isso que
 toda migração é compatível com a versão anterior do código (R10): assim o `rollback` é
 sempre seguro. Se mesmo assim uma migração destrutiva passou, o caminho de volta é o backup
-ou o dump feito antes de migrar (o backup do Supabase ou o `supabase db dump`), não o `rollback`.
+ou os dumps feitos antes de migrar (o backup do Supabase, ou os três arquivos de
+`supabase db dump --remote=<ref de produção>`), não o `rollback`.
 → [migracoes-e-rollback.md](migracoes-e-rollback.md) · [release-e-deploy.md](release-e-deploy.md)
 
 ---
@@ -265,7 +307,7 @@ Cada volta do ciclo é registrada: use
 [`../assets/templates/correcao-de-build.template.md`](../assets/templates/correcao-de-build.template.md).
 O relatório ao usuário nomeia o que foi lido, não o que foi suposto:
 
-> **Build do preview `dpfwa-git-fix-anexos.vercel.app`, corrigido na primeira volta.**
+> **Build do preview `SEU-PROJETO-git-fix-tipo-da-sessao.vercel.app`, corrigido na primeira volta.**
 >
 > **O log dizia:** `Type error: Property 'usuarioId' does not exist on type 'Sessao'`
 > em `actions/chamados.ts:24`.
@@ -277,12 +319,14 @@ O relatório ao usuário nomeia o que foi lido, não o que foi suposto:
 >
 > **Correção:** dois usos de `sessao.usuarioId` → `sessao.usuario.id`. Nada além disso.
 >
-> **Provado:** `tsc --noEmit` limpo · `npm run lint` limpo · `vercel build` verde ·
-> `scan-secrets.sh` e `scan-sql-injection.sh` limpos.
+> **Provado:** `tsc --noEmit` limpo · `npm run lint` limpo · `npm test` verde ·
+> `vercel build` verde · os quatro scanners de `scripts/scan/` limpos.
 >
-> **Empurrado:** commit `e4f5a6b` no ramo `fix/tipo-da-sessao`. Preview reconstruindo.
+> **Empurrado:** commit `e4f5a6b` no ramo `fix/tipo-da-sessao` (primeiro dos três pushes
+> que o seu pedido de correção cobre). Preview reconstruindo; o QA reverifica quando ficar
+> verde.
 >
-> ⛔ Produção depende de você: aprovo o merge em `main`?
+> ⛔ Produção depende de você: você aprova o merge em `main`?
 
 Nunca "corrigi o build". Diga qual linha do log, qual causa, e o que provou a correção.
 
@@ -290,17 +334,21 @@ Nunca "corrigi o build". Diga qual linha do log, qual causa, e o que provou a co
 
 ## 9. Checklist
 
-- [ ] `VERCEL_TOKEN` fora do repositório, com escopo mínimo (R1)
+- [ ] `VERCEL_TOKEN` fora do repositório, em `.env` (não em `.env.local`), com escopo mínimo;
+      lido do ambiente, nunca passado em `--token` (R1)
 - [ ] `.vercel/` no `.gitignore`
+- [ ] O pedido da pessoa para corrigir o build existe: é ele que autoriza os pushes do ciclo
 - [ ] Log de build **completo obtido e lido**, não o título da falha
 - [ ] Falha classificada como **de código** ou **de ambiente**
 - [ ] Falha de ambiente: variável e ambiente nomeados, e o agente **parou** ali
-- [ ] Falha reproduzida com `vercel build` antes de qualquer correção
+- [ ] Falha reproduzida com `vercel pull --environment=preview && vercel build` antes de
+      qualquer correção (ou a exceção da caixa de arquivo declarada no relatório)
 - [ ] Correção é a menor que resolve a causa raiz: nada de escopo carona
 - [ ] Nenhum `ignoreBuildErrors`, lint tirado do script, `@ts-ignore` ou teste apagado
-- [ ] `tsc --noEmit`, lint, testes e os scanners limpos antes do push
+- [ ] `tsc --noEmit`, lint, testes e os quatro scanners de `scripts/scan/` limpos antes do push
 - [ ] **Um** push por volta do ciclo
 - [ ] Teto de três voltas respeitado; escalonamento com hipótese e pedido concreto
 - [ ] Trechos do log citados sanitizados, nunca colados inteiros (R1)
+- [ ] Preview verde reverificado pelo QA (em N1, pelo `verificador`), não por quem corrigiu
 - [ ] Produção só após o preview verde e a aprovação (R14)
 - [ ] Registro da correção em `qa/correcoes-de-build/` e caso `CT-REG-nnn` se cabível (R11)

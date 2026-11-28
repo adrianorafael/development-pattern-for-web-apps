@@ -51,19 +51,21 @@ mudança, rode a verificação obrigatória da skill (`references/documentacao-d
 | --- | --- |
 | **Stack** | Next.js 16 (App Router) + React 19 + Tailwind 4 + Supabase (Postgres, Auth, Storage), na Vercel |
 | **Repositório** | privado, `github.com/SEU-USUARIO/SEU-REPOSITORIO` |
-| **Projeto Vercel** | `<nome-do-projeto>`; token em `.env.local`, nunca versionado |
+| **Projeto Vercel** | `<nome-do-projeto>`; `VERCEL_TOKEN` em `.env` (ignorado pelo git; não em `.env.local`, que o `vercel env pull` sobrescreve), nunca versionado e nunca em `--token` na linha de comando |
 | **Produção** | `https://seu-dominio.com.br` |
-| **Banco** | Supabase, projeto `<nome-do-projeto-supabase>`; preview com Supabase Branching ou projeto separado, nunca o de produção |
+| **Banco** | Supabase. A pasta está vinculada (`supabase link`) ao projeto de **Development** `<SEU-PROJECT-REF>`, e o vínculo nunca é trocado; produção é `<SEU-PROJECT-REF-DE-PRODUCAO>`, sempre nomeada no comando com `--remote=`; preview com Supabase Branching ou projeto separado, nunca o de produção |
 | **Autorização** | RLS ligada em toda tabela de `public`, política por dono, **e** conferência no servidor |
-| **Backup** | `<plano Pro: diário, 7 dias / Free: dump semanal com supabase db dump, guardado em <onde>>`; restauração ensaiada em `<data>` |
+| **Backup** | `<plano Pro: diário, 7 dias / Free: três dumps semanais (schema, dados com --data-only --use-copy, papéis com --role-only) de supabase db dump --remote=SEU-PROJECT-REF-DE-PRODUCAO, guardados em <onde>>`; restauração ensaiada em `<data>` |
 | **Nível de segurança (R7)** | N2: área logada, dados dos próprios usuários |
 | **Versão** | campo `version` do `package.json` é a fonte da verdade |
 | **Schema** | tabela `supabase_migrations.schema_migrations` diz até onde o banco está |
 | **Configuração** | variáveis por ambiente no painel da Vercel; `lib/env.ts` valida; `.env.example` lista |
 | **Domínio e público (R17)** | `<banco / ITSM / saúde / interno>`, lendo `<quem>` |
 | **Atribuição de IA (R18)** | Nenhuma. Hook `commit-msg` instalado, `attribution` zerado no `settings.json` |
-| **Squad (R19)** | `<N1: líder + verificador / N2: + desenvolvedor, QA, segurança / N3, N4: oito papéis>`; definições em `.claude/agents/`; detalhe em `docs/squad.md` |
-| **Skills do ecossistema** | Commits em `skills-lock.json`; última conferência com `npx skills check` em `<AAAA-MM-DD>`; veredito do SkillSpector em `docs/squad.md` |
+| **Squad (R19)** | `<N1: líder + verificador (o papel único que faz QA, segurança e revisão num contexto que não escreveu o código) / N2: líder + desenvolvedor, QA e segurança / N3, N4: os oito papéis especialistas, mais o revisor humano>`. O líder é a sessão principal. Definições: `<as do plugin (development-pattern-for-web-apps:<papel>) / as copiadas para .claude/agents/ (<papel>)>`, um dos dois jeitos, não os dois; detalhe em `docs/squad.md` (de N2 para cima) |
+| **Skills do ecossistema** | Commits em `skills-lock.json` (o único registro deles); última conferência com `npx skills check` em `<AAAA-MM-DD>`; veredito do SkillSpector em `docs/squad.md` |
+| **Scanners** | Os quatro em `scripts/scan/`, versionados: a Fase 0 os copia da skill instalada. O hook `pre-commit` aborta o commit se faltar algum |
+| **Usuários de teste do QA** | `usuario.a@example.com` e `usuario.b@example.com`, criados por `npm run db:seed:exemplos` com a senha de `QA_SENHA_DE_TESTE`; nunca em produção |
 
 ## Convenções deste repositório
 
@@ -75,7 +77,8 @@ mudança, rode a verificação obrigatória da skill (`references/documentacao-d
 - A secret key do Supabase só em código de servidor; nunca com prefixo `NEXT_PUBLIC_`.
 - Componentes em `components/`; se um bloco aparece duas vezes, vira componente.
 - Migrações em `supabase/migrations/<timestamp>_<nome>.sql`, criadas com
-  `npx supabase migration new <nome>`, aplicadas com `npx supabase db push`, compatíveis com
+  `npx supabase migration new <nome>`, aplicadas com `npm run db:migrate`
+  (`supabase db push --remote`, no projeto de Development vinculado), compatíveis com
   a versão anterior do código. Destrutiva só num release seguinte. Tabela nova nasce com
   RLS ligada na mesma migração.
 - `package-lock.json` versionado; `npm ci` em CI e em clone limpo; pacote novo conferido com
@@ -83,8 +86,10 @@ mudança, rode a verificação obrigatória da skill (`references/documentacao-d
 - URLs em português e kebab-case, sem extensão: `/cadastrar-novo-usuario`. A pasta em
   `app/` **é** a URL; rota renomeada mantém 301 da antiga em `next.config.ts`.
 - Interceptação de requisição em `proxy.ts` (o `middleware.ts` está depreciado no Next 16).
-- Specs em `specs/`; roteiro de QA em `qa/roteiro-de-testes.md`; onde mexer em cada coisa
-  em `docs/manutencao.md`.
+- Specs em `specs/<nnnn>-<slug>.md`; roteiro de QA em `qa/roteiro-de-testes.md`, mantido pelo
+  QA; onde mexer em cada coisa em `docs/manutencao.md`.
+- Todo defeito, de qualquer papel, vira `DEF-nnn` no roteiro de QA; quem achou reconfirma;
+  três voltas no mesmo defeito, para e sobe à pessoa.
 - Testes unitários em `tests/unit/`, do desenvolvedor; integração em `tests/integration/` e
   E2E em `e2e/`, do QA. Quem escreveu o código não escreve o teste de integração dele.
 
@@ -100,23 +105,47 @@ mudança, rode a verificação obrigatória da skill (`references/documentacao-d
 ## Comandos
 
 ```bash
-# Subir do zero
-vercel link && vercel env pull .env.local
-npm ci && npx supabase start && npx supabase db reset && npm run db:seed && npm run dev
+# Subir do zero (R9): a receita única
+npm ci
+vercel link && vercel env pull .env.local        # variáveis de Development
+npx supabase link --project-ref SEU-PROJECT-REF  # uma vez: o projeto de Development
+npm run db:migrate                               # supabase db push --remote
+npm run db:seed
+npm run dev
 
-# Validar
+# Alternativa sem rede, e para os testes de integração: Supabase local (exige Docker)
+npx supabase start && npm run db:reset:local     # supabase db reset: só o banco LOCAL
+npx supabase status                              # copie a URL e as chaves para o .env.local
+npm run db:seed:exemplos                         # administrador + usuários de teste A e B (QA_SENHA_DE_TESTE)
+
+# Validar: quem desenvolve
 npx tsc --noEmit && npm run lint && npm test && npm run build
-npm run test:integration && npx playwright test   # QA, com o Supabase local
-vercel build            # reproduz o build da Vercel localmente (R16)
+# Validar: QA, com o Supabase local no ar
+npm run test:integration && npx playwright test
+vercel pull --environment=preview && vercel build   # reproduz o build de preview da Vercel (R16)
 npm audit --omit=dev
-npx skills check        # skills do ecossistema atualizadas?
+npx skills check        # skills do ecossistema: no bootstrap e no início de cada ciclo de release
 
-# Sempre, antes de qualquer push
-bash skills/development-pattern-for-web-apps/assets/scripts/scan-secrets.sh
-bash skills/development-pattern-for-web-apps/assets/scripts/scan-sql-injection.sh
-bash skills/development-pattern-for-web-apps/assets/scripts/scan-linguagem.sh
-bash skills/development-pattern-for-web-apps/assets/scripts/scan-doc-sync.sh
+# Banco hospedado
+npm run db:status                                # supabase migration list --remote
+npm run db:migrate:conferir                      # supabase db push --remote --dry-run
+
+# Sempre, antes de qualquer push: os quatro scanners, em scripts/scan/
+bash scripts/scan/scan-secrets.sh
+bash scripts/scan/scan-sql-injection.sh
+bash scripts/scan/scan-linguagem.sh
+bash scripts/scan/scan-doc-sync.sh
+# Quem revisa um ramo já commitado usa o diff do ramo, não o staging
+git diff main...HEAD | bash scripts/scan/scan-secrets.sh --stdin
+bash scripts/scan/scan-doc-sync.sh --head
 ```
+
+Os scanners em `scripts/scan/` são cópia dos da skill, feita na Fase 0 a partir de
+`<caminho-da-skill>/assets/scripts/` (a pasta onde a skill está instalada:
+`.claude/skills/development-pattern-for-web-apps`,
+`.agents/skills/development-pattern-for-web-apps`, ou a pasta do plugin). Comandos valem
+para o CLI do Supabase 3.x, em que o alvo padrão é o banco local (conferido em `supabase`
+3.4.0, 2026-11-28).
 
 ## O que NUNCA fazer aqui
 
@@ -124,8 +153,17 @@ bash skills/development-pattern-for-web-apps/assets/scripts/scan-doc-sync.sh
   ao repositório.
 - Ligar o preview ao banco de produção.
 - Fazer deploy sem aprovação explícita e sem nomear o alvo.
-- Rodar migração em produção sem backup do dia conferido (ou `supabase db dump`) antes.
-- Rodar `npx supabase db reset --linked`: apaga o banco remoto. `db reset` é só local.
+- Rodar migração em produção sem backup do dia conferido (ou os três dumps com
+  `--remote=SEU-PROJECT-REF-DE-PRODUCAO`) antes. Rodar migração dentro do build.
+- Trocar o vínculo do Supabase para produção, ou pôr `--yes` num script (ou exportar
+  `SUPABASE_YES`): a confirmação do CLI é desejada. O terminal do agente não é interativo, e
+  o CLI recusa ali a mudança em projeto hospedado: o agente entrega o comando pronto e a
+  pessoa roda `npm run db:migrate` e o `db push` de produção no terminal dela.
+- Rodar `npx supabase db reset --remote`: apaga o banco hospedado. `db reset` é só local
+  (`npm run db:reset:local`).
+- Rodar `npm run db:seed:exemplos` em produção, ou cadastrar `QA_SENHA_DE_TESTE` no ambiente
+  Production.
+- Passar o token da Vercel em `--token`, ou guardá-lo em `.env.local`.
 - Desligar a RLS, pôr a secret key no cliente ou usar `--no-verify` para "fazer funcionar".
 - Pedir que alguém cole segredo na conversa, ou ecoar o valor de um segredo.
 - Remover coluna no mesmo release que deixa de usá-la (R10).

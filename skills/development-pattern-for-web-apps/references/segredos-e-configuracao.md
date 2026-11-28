@@ -33,7 +33,8 @@ apoio. Se precisar de dados para desenvolver, gere um *seed* sintético
 | Lugar | O que guarda | Versionado? |
 | --- | --- | --- |
 | Painel da Vercel: *Project → Settings → Environment Variables* | Os valores reais, separados por ambiente: **Production**, **Preview**, **Development** | Não: vive na conta |
-| `.env.local` | Cópia local dos valores de Development, baixada com `vercel env pull` | **Nunca** |
+| `.env.local` | Cópia local dos valores de Development, baixada com `vercel env pull`, que **sobrescreve** o arquivo | **Nunca** |
+| `.env` | O que é só da máquina e não pode ser sobrescrito pelo `vercel env pull`: o `VERCEL_TOKEN` de quem diagnostica build (R16) | **Nunca** |
 | `.env.example` | As mesmas chaves, com placeholder e um comentário por chave | **Sempre** |
 | `lib/env.ts` | O esquema Zod que valida as variáveis na carga (R9) | Sempre |
 | `.vercel/` | O vínculo da pasta com o projeto, criado por `vercel link` | **Nunca** |
@@ -49,21 +50,26 @@ depois e sabe o que precisa configurar. Toda chave nova entra no `.env.example`,
 vercel link
 
 # Cadastrar uma variável por ambiente. O CLI pergunta o valor: ele não fica no histórico do shell.
-vercel env add ADMIN_SENHA_INICIAL production
-vercel env add ADMIN_SENHA_INICIAL preview
-vercel env add ADMIN_SENHA_INICIAL development
+vercel env add ADMIN_SENHA_INICIAL --environment production --sensitive
+vercel env add ADMIN_SENHA_INICIAL --environment preview --sensitive
+vercel env add ADMIN_SENHA_INICIAL --environment development --no-sensitive
 
-# Trazer os valores de Development para a máquina local
+# Trazer os valores de Development para a máquina local (sobrescreve o .env.local; pergunta antes)
 vercel env pull .env.local
 
 # Valores de Preview de um ramo específico, quando precisar reproduzir um preview
 vercel env pull .env.preview.local --environment=preview --git-branch=SEU-RAMO
 ```
 
-Conferido no pacote `vercel@63.1.2` (2026-10-10): `env pull` aceita `--environment`
-(`production`, `preview` ou `development`) e `--git-branch`; `env add` aceita `--sensitive`
-(ajuda do CLI: *"Store the value as a Secret"*). Use `--sensitive` para toda credencial de
-produção.
+Conferido com `--help` em `vercel` 68.0.0, 2026-11-28: `env add <NOME>` recebe o ambiente em
+`--environment` (`production`, `preview` ou `development`) e aceita `--sensitive` (*"Store
+the value as a Secret"*); `env pull [arquivo]` usa `.env.local` e o ambiente development
+por padrão, aceita `--environment` e `--git-branch`, e pergunta antes de sobrescrever um
+arquivo que já existe. Use `--sensitive` para toda credencial de produção e de preview. A
+linha de Development leva `--no-sensitive` (*"Store the value as Config"*, que a ajuda
+descreve como o tipo que *"remains readable later"*), porque o valor precisa chegar ao
+`.env.local` pelo `env pull`. Se uma variável sensível chega ou não ao `env pull` de
+Development não foi conferido: confira no seu projeto antes de marcá-la assim.
 
 As variáveis do Supabase (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
 `SUPABASE_SECRET_KEY`, `POSTGRES_URL` e as demais) quem cadastra é a integração do Supabase
@@ -149,9 +155,11 @@ import 'server-only';
 O modelo completo, com o esquema Zod e a mensagem que diz qual variável falta e onde
 configurá-la, está em [`../assets/templates/env.ts.template`](../assets/templates/env.ts.template).
 O resto do código lê `env.SUPABASE_SECRET_KEY`, nunca `process.env.SUPABASE_SECRET_KEY`
-direto: assim existe um único lugar onde a falta de uma variável é detectada (R9). A única
-exceção é `lib/supabase/browser.ts`, que lê as duas `NEXT_PUBLIC_SUPABASE_` por extenso,
-porque o Next só embute no bundle a variável pública escrita assim.
+direto: assim existe um único lugar onde a falta de uma variável é detectada (R9). As
+exceções são duas: `lib/supabase/browser.ts`, que lê as duas `NEXT_PUBLIC_SUPABASE_` por
+extenso, porque o Next só embute no bundle a variável pública escrita assim; e `lib/db.ts`,
+que lê `POSTGRES_URL` e confere a presença dela na carga, porque em `lib/env.ts` ela é
+opcional (só a via de SQL direto a exige).
 
 ### `VERCEL_TOKEN`: só na máquina de quem diagnostica
 
@@ -159,8 +167,13 @@ O token pessoal (Vercel → *Account Settings → Tokens*) serve ao diagnóstico
 ao CLI em CI. A Vercel **não** precisa dele para fazer os próprios deploys a partir do Git.
 
 - Crie com escopo mínimo (só o time necessário) e data de expiração.
-- Guarde em `.env.local` ou no cofre de segredos do CI. Nunca em `.env.example` com valor,
-  nunca no painel de variáveis do próprio projeto, onde todo deploy o enxergaria.
+- Guarde em **`.env`** (ignorado pela linha `.env*` do `.gitignore`) ou no cofre de
+  segredos do CI. **Não em `.env.local`**: o `vercel env pull` sobrescreve esse arquivo e o
+  token some. Nunca em `.env.example` com valor, nunca no painel de variáveis do próprio
+  projeto, onde todo deploy o enxergaria.
+- O CLI lê `VERCEL_TOKEN` do ambiente. **Nunca passe o token em `--token`** na linha de
+  comando: ali ele aparece na lista de processos da máquina
+  ([vercel-build-e-correcao.md](vercel-build-e-correcao.md) §1).
 - Revogue quando não precisar mais.
 
 ### Segredo não passa pela conversa
@@ -173,7 +186,7 @@ passou pela conversa é segredo vazado.
 | Situação | O que o agente faz |
 | --- | --- |
 | Precisa de um valor para rodar um comando | Lê de `.env.local` **sem ecoar**: carrega na variável de ambiente do processo, nunca `cat .env.local`, `echo $VAR`, `printenv` nem `set -x` |
-| Precisa que a pessoa cadastre um valor | Manda rodar `vercel env add NOME ambiente` (o CLI pergunta o valor e ele não fica no histórico do shell) ou cadastrar no painel; **nunca pede para colar** o valor no chat |
+| Precisa que a pessoa cadastre um valor | Manda rodar `vercel env add NOME --environment production --sensitive` (o CLI pergunta o valor e ele não fica no histórico do shell) ou cadastrar no painel; **nunca pede para colar** o valor no chat |
 | Precisa saber se a variável existe | Confere a presença, não o conteúdo: `grep -c '^SUPABASE_SECRET_KEY=' .env.local` |
 | A pessoa colou um segredo na conversa mesmo assim | Avisa na hora que o valor deve ser tratado **como vazado** e segue o roteiro de rotação da §6. Não usa o valor colado, não o grava em arquivo |
 | Saída de comando mostra um segredo | Não o repete na resposta; descreve ("a URL de conexão aparece na linha 12") |
@@ -183,10 +196,14 @@ passou pela conversa é segredo vazado.
 cat .env.local
 echo "$SUPABASE_SECRET_KEY"
 
-# ✅ carrega sem mostrar; só o comando que precisa enxerga o valor
-set -a; . ./.env.local; set +a
-npm run db:seed
+# ✅ carrega sem mostrar, dentro de um subshell: as variáveis exportadas existem só entre
+# os parênteses, para o comando que precisa, e somem quando ele termina
+( set -a; . ./.env.local; npm run db:seed )
 ```
+
+Fora dos parênteses, um `set -a; . ./.env.local; set +a` deixaria todas as variáveis
+exportadas no shell até ele fechar: o `set +a` só desliga a exportação automática das
+**próximas** atribuições, não desfaz as que já foram feitas.
 
 O mesmo vale para o segredo de *bypass* da Deployment Protection usado pelo Cowork
 ([roteiro-de-testes-cowork.md](roteiro-de-testes-cowork.md)): ele fica configurado no
@@ -229,7 +246,7 @@ do Supabase CLI (`supabase/.temp/`, `supabase/.branches/`), dumps `*.sql` fora d
 Uma entrada no `.gitignore` **não faz nada** por um arquivo que o Git já rastreia. Confira:
 
 ```bash
-git check-ignore -v .env.local .vercel     # deve imprimir a regra que casou para cada um
+git check-ignore -v .env .env.local .vercel   # deve imprimir a regra que casou para cada um
 git ls-files | grep -Ei '(^|/)\.env($|\.)|\.vercel/|\.pem$|\.sql\.gz$|dumps?/|backups?/' \
   | grep -v '\.env\.example$'               # nada
 ```
@@ -246,9 +263,13 @@ git rm --cached .env.local     # para de rastrear, mantém em disco
 ## 5. Varredura antes de cada commit: obrigatória
 
 ```bash
-bash skills/development-pattern-for-web-apps/assets/scripts/scan-secrets.sh
-git diff --cached | bash skills/development-pattern-for-web-apps/assets/scripts/scan-secrets.sh --stdin
+bash scripts/scan/scan-secrets.sh
+git diff --cached | bash scripts/scan/scan-secrets.sh --stdin
 ```
+
+Os scanners moram em `scripts/scan/`, no repositório do app: a Fase 0 copia os quatro da
+skill para lá, e eles são versionados com o projeto. Quem revisa um ramo já commitado usa o
+diff do ramo, não o staging: `git diff main...HEAD | bash scripts/scan/scan-secrets.sh --stdin`.
 
 O que o scanner procura:
 
@@ -278,9 +299,13 @@ mão antes de cada commit. Instalar hook sem perguntar muda o comportamento do G
 de outra pessoa; não oferecer deixa a regra dependendo de memória.
 
 ```bash
-cp skills/development-pattern-for-web-apps/assets/templates/pre-commit.template .git/hooks/pre-commit
+cp <caminho-da-skill>/assets/templates/pre-commit.template .git/hooks/pre-commit
 chmod +x .git/hooks/pre-commit
 ```
+
+`<caminho-da-skill>` é a pasta onde a skill está instalada:
+`.claude/skills/development-pattern-for-web-apps`,
+`.agents/skills/development-pattern-for-web-apps`, ou a pasta do plugin.
 
 O hook bloqueia o commit quando o scanner acusa algo no conteúdo staged e quando um arquivo
 com `'use client'` cita a secret key ou `criarClienteAdmin`.
@@ -353,8 +378,10 @@ conferência, nesse caso, é a RLS (CT-SEC-031 e CT-SEC-032).
       prefixo; `SUPABASE_SECRET_KEY` só em `lib/supabase/server.ts` (`criarClienteAdmin`)
 - [ ] Preview com branch do Supabase ou projeto separado, nunca as chaves de produção
 - [ ] Nenhum segredo pedido, colado ou ecoado na conversa com o agente de IA
-- [ ] `VERCEL_TOKEN` só na máquina de quem diagnostica, com escopo mínimo e expiração
-- [ ] `scan-secrets.sh` limpo no working tree **e** no conteúdo staged
+- [ ] `VERCEL_TOKEN` só na máquina de quem diagnostica, em `.env` (não em `.env.local`), com
+      escopo mínimo e expiração; nunca em `--token` na linha de comando
+- [ ] Os quatro scanners copiados para `scripts/scan/`; `bash scripts/scan/scan-secrets.sh`
+      limpo no working tree **e** no conteúdo staged
 - [ ] Hook de pre-commit oferecido na Fase 0 e instalado com o sim do usuário (ou a recusa
       registrada na spec); push protection do GitHub ligada, se o plano permitir
 - [ ] Repositório remoto confirmado como privado (R2)

@@ -34,8 +34,8 @@ Valem para o nome de cada pasta dentro de `app/` que vira segmento de URL.
 | --- | --- | --- | --- |
 | 1 | **Português, minúsculas, kebab-case** | `app/redefinir-senha/` | `app/redefinirSenha/`, `app/redefinir_senha/`, `app/reset-password/` |
 | 2 | **Sem acento e sem cedilha**: o percent-encoding torna a URL ilegível ao ser copiada | `app/manutencao/` | `app/manutenção/` → `/manuten%C3%A7%C3%A3o` |
-| 3 | **Sem extensão e sem detalhe técnico** em URL de página | `/contato` | `/contato.html`, `/api/contato` como página, `/pages/contato` |
-| 4 | **Sem estrutura interna do projeto** | `/chamados` | `/app/chamados`, `/components/lista-chamados` |
+| 3 | **Sem extensão de arquivo** | `/contato` | `/contato.html`, `/contato.php` |
+| 4 | **Sem detalhe técnico**: `/api/` como página, id interno sem necessidade, inglês, camelCase, pasta interna do projeto | `/chamados` | `/api/contato` como página, `/pages/contato`, `/app/chamados`, `/components/lista-chamados` |
 | 5 | **Ação = verbo no infinitivo** | `app/cadastrar-novo-usuario/`, `app/recuperar-acesso/` | `app/users/new/`, `app/signup/`, `app/form2/` |
 | 6 | **Coleção = substantivo plural; item = coleção + identificador** | `app/chamados/`, `app/chamados/[id]/` | `/chamado?id=8`, `/listarChamados` |
 | 7 | **Navegação nunca depende de query string** | `app/chamados/[id]/anexos/` | `/chamados?acao=anexos&id=8`, `/usuarios?acao=novo` |
@@ -72,7 +72,7 @@ mesmo conteúdo, você tem duas URLs para uma coisa: histórico dividido, SEO di
 dividido. Escolha uma forma e responda com **redirecionamento permanente** na outra. O Next
 já faz isso com a barra final: com `trailingSlash` no padrão (`false`), `/chamados/` recebe
 308 para `/chamados` (`next@16.4.0`, `dist/lib/load-custom-routes.js`). Maiúsculas não são
-tratadas sozinhas: `/Chamados` → permanente → `/chamados` fica a cargo do `proxy.ts` (§4).
+tratadas sozinhas: `/Chamados` → permanente → `/chamados` fica a cargo do `proxy.ts` (§3).
 
 **`GET` nunca tem efeito colateral.** `/chamados/8/excluir` como link é um convite ao
 desastre: o pré-carregamento do navegador (e o prefetch do `<Link>`), o robô de indexação
@@ -98,6 +98,14 @@ identificador não adivinhável:
 O identificador continua sendo validado e a autorização continua entrando na cláusula
 `WHERE`. URL bonita não é controle de acesso.
 
+**Segredo não é segmento de URL.** Token de recuperação de senha, de convite ou de
+confirmação não vai no caminho (`/redefinir-senha/SEU-TOKEN`) nem em query string montada
+pelo app: a URL fica no histórico do navegador, no log da Vercel e pode sair no cabeçalho
+`Referer`. A rota é `/redefinir-senha`, sem parâmetro. O token de uso único, a expiração e a
+validação são do Supabase Auth, pelo fluxo de
+[linha-de-base-de-seguranca.md](linha-de-base-de-seguranca.md) §3 ("Recuperação de senha"):
+o app não cria token próprio nem tabela de tokens.
+
 **404 é 404.** Uma página "não encontrado" servida com status 200 confunde navegador, cache,
 robô de indexação e o seu próprio roteiro de QA. Devolva o status certo: `notFound()`.
 
@@ -115,7 +123,7 @@ app/
 ├── entrar/page.tsx                           →  /entrar
 ├── cadastrar-novo-usuario/page.tsx           →  /cadastrar-novo-usuario
 ├── recuperar-acesso/page.tsx                 →  /recuperar-acesso
-├── redefinir-senha/[token]/page.tsx          →  /redefinir-senha/SEU-TOKEN
+├── redefinir-senha/page.tsx                  →  /redefinir-senha (sem token no caminho: fluxo do Supabase Auth)
 ├── politica-de-privacidade/page.tsx          →  /politica-de-privacidade (pública, link no rodapé)
 ├── (painel)/                                 →  grupo: NÃO entra na URL
 │   ├── layout.tsx                            →  verifica a sessão do grupo inteiro
@@ -141,7 +149,7 @@ app/
 ```tsx
 // app/(painel)/chamados/[id]/page.tsx
 import { notFound } from 'next/navigation';
-import { exigirSessao } from '@/lib/auth';
+import { exigirSessao } from '@/lib/sessao';
 import { buscarChamado } from '@/lib/db';
 import { DetalheChamado } from '@/components/chamados/detalhe-chamado';
 
@@ -165,31 +173,67 @@ O `[id]` chega como **texto**: a página valida antes de usar (R6), e o dono ent
 
 No Next 16 a convenção `middleware.ts` virou **`proxy.ts`** (`next@16.4.0`,
 `dist/lib/constants.js`: `PROXY_FILENAME = 'proxy'`). O arquivo exporta uma função `proxy`
-(ou `default`):
+(ou `default`).
+
+O projeto tem **um** `proxy.ts` só: o do
+[`proxy.ts.template`](../assets/templates/proxy.ts.template), que renova a sessão do Supabase
+a cada requisição **e** já traz a canonicalização de caixa. Não existe um segundo arquivo
+para a caixa. O trecho abaixo é o do template, copiado: a fonte é ele, e, se os dois
+divergirem, vale o template.
 
 ```ts
-// proxy.ts (na raiz, ou em src/)
-import { NextResponse, type NextRequest } from 'next/server';
-
+// ❌ um proxy.ts só com o redirecionamento de caixa, no lugar do template:
+//    a sessão do Supabase deixa de ser renovada e o usuário cai deslogado
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const minusculo = pathname.toLowerCase();
-  if (pathname !== minusculo) {
-    const url = request.nextUrl.clone();
-    url.pathname = minusculo;
-    return NextResponse.redirect(url, 308);   // permanente, preserva o método
-  }
+  if (pathname !== pathname.toLowerCase()) { /* redireciona */ }
   return NextResponse.next();
 }
-
-export const config = {
-  // páginas apenas: fora _next/, api/ e arquivos com extensão
-  matcher: ['/((?!_next/|api/|.*\\..*).*)'],
-};
 ```
 
-Se a rota tiver segmento que precisa de maiúscula (um token, por exemplo), exclua-o do
-`matcher` em vez de deixar o redirect estragar o valor.
+```ts
+// ✅ proxy.ts (trecho do proxy.ts.template)
+const PREFIXOS_SEM_CANONICALIZACAO = ['/api/'];
+
+function caminhoCanonico(caminho: string): string | null {
+  if (PREFIXOS_SEM_CANONICALIZACAO.some((prefixo) => caminho.startsWith(prefixo))) return null;
+  if (caminho.includes('%')) return null;
+  const ultimoSegmento = caminho.slice(caminho.lastIndexOf('/') + 1);
+  if (ultimoSegmento.includes('.')) return null;
+  const minusculo = caminho.toLowerCase();
+  return minusculo === caminho ? null : minusculo;
+}
+
+export async function proxy(request: NextRequest) {
+  // Antes de tudo, e antes do cliente do Supabase: `/Chamados` vira `/chamados`.
+  // 308 é permanente e preserva o método; a query string segue no clone da URL.
+  const canonico = caminhoCanonico(request.nextUrl.pathname);
+  if (canonico !== null) {
+    const destino = request.nextUrl.clone();
+    destino.pathname = canonico;
+    return NextResponse.redirect(destino, 308);
+  }
+
+  let respostaSupabase = NextResponse.next({ request });
+  // … o resto do template: createServerClient, getClaims(), redirecionamento de quem
+  //    está sem sessão, return respostaSupabase
+}
+```
+
+Três coisas que o trecho decide:
+
+- **O bloco vem antes de `createServerClient`.** O template avisa que nada pode ficar entre
+  a criação do cliente e o `getClaims()`; e, como o redirecionamento sai antes de qualquer
+  cookie ser lido ou gravado, não há sessão a carregar junto.
+- **O `config.matcher` continua amplo** (tudo, menos arquivos estáticos e imagens). O que
+  fica fora da canonicalização é decidido no código: os prefixos de
+  `PREFIXOS_SEM_CANONICALIZACAO` (hoje só `/api/`), todo caminho com `%` (valor codificado)
+  e todo caminho que termina em nome de arquivo (`/robots.txt`). Assim a renovação da sessão
+  continua valendo nas rotas de API.
+- **Rota em que a caixa faz parte do valor** (um código de convite ou identificador externo
+  num segmento) entra em `PREFIXOS_SEM_CANONICALIZACAO`, com a barra final, em vez de deixar
+  o redirect estragar o valor. Token de recuperação de senha não é esse caso: ele não vai no
+  caminho (§2).
 
 ### Gerando URLs no código: o helper `rota()`
 
@@ -225,8 +269,15 @@ import { rota } from '@/lib/rotas';
 ```
 
 Com `typedRoutes: true` no `next.config.ts` (chave de topo e estável no Next 16,
-`dist/server/config-shared.d.ts`), o TypeScript também recusa `href` para rota que não
-existe. As duas coisas se somam: o tipo pega o erro, o helper concentra a mudança.
+`dist/server/config-shared.d.ts`), o TypeScript recusa `href` para rota que não existe. As
+duas coisas **não se combinam sozinhas**: `rota()` devolve `string`, e com `typedRoutes`
+ligado o `href` do `<Link>` espera o tipo de rota do Next, não uma `string` qualquer. O
+retorno pode precisar de uma asserção, `rota(...) as Route` (com o tipo `Route` importado de
+`next`): **conferir no `.d.ts` da versão do projeto** o nome do tipo e de onde ele é
+exportado, porque isso não foi conferido para esta referência. Com a asserção, o tipo deixa
+de pegar o erro naquele `href`, e quem garante a rota passa a ser o mapa `MODELOS`: um nome
+fora dele não compila, e um parâmetro faltando lança erro. Escolha o que concentra a
+mudança, e não prometa as duas garantias ao mesmo tempo sem ter conferido.
 
 ### Gerando o slug
 
@@ -294,7 +345,7 @@ Use como referência ao renomear pastas de um projeto que nasceu com nomes técn
 | `/logout` | Server Action `sair()`, nunca um `GET` |
 | `/forgot-password` | `/recuperar-acesso` |
 | `/privacy`, `/privacy-policy` | `/politica-de-privacidade` |
-| `/reset-password?token=SEU-TOKEN` | `/redefinir-senha/SEU-TOKEN` |
+| `/reset-password?token=SEU-TOKEN` | `/redefinir-senha`, sem token na URL: a recuperação é do Supabase Auth (§2) |
 | `/tickets/detail?id=8` | `/chamados/8` |
 | `/tickets/new` | `/abrir-chamado` |
 | `/tickets/delete?id=8` | Server Action `excluirChamado(8)`, nunca um `GET` |
@@ -317,7 +368,9 @@ em query string.
 - [ ] Forma canônica definida (barra final pelo Next, caixa pelo `proxy.ts`) e a divergente redireciona de forma permanente
 - [ ] Pastas renomeadas mantêm 301 da antiga em `next.config.ts`, registrado no CHANGELOG
 - [ ] Página inexistente responde **404** (`not-found.tsx` + `notFound()`), não 200
-- [ ] URLs geradas por `rota()`, nunca escritas à mão duas vezes; `typedRoutes` ligado
+- [ ] URLs geradas por `rota()`, nunca escritas à mão duas vezes; se `typedRoutes` estiver ligado, a combinação com `rota()` foi conferida no `.d.ts` da versão do projeto
+- [ ] Nenhum token ou segredo em segmento de caminho nem em query string montada pelo app
+- [ ] Um `proxy.ts` só, o do template, com a canonicalização de caixa (`caminhoCanonico`) antes do cliente do Supabase
 - [ ] O `[id]` é validado na página (`await params`), e o dono entra na cláusula `WHERE` (R6, R7)
 - [ ] `proxy.ts`, não `middleware.ts` (Next 16)
 - [ ] Casos de rota no roteiro de QA (R11), incluindo os redirecionamentos e o 404
@@ -326,8 +379,10 @@ em query string.
 
 ## 6. O que testar (entra no roteiro de QA, R11)
 
-Os identificadores são os do [`roteiro-de-testes.template.md`](../assets/templates/roteiro-de-testes.template.md),
-seção 6.1, mais dois da suíte de segurança.
+Onze casos: os nove da seção 6.1 do
+[`roteiro-de-testes.template.md`](../assets/templates/roteiro-de-testes.template.md)
+(CT-UI-020 a CT-UI-028) e dois da suíte de segurança (CT-SEC-009 e CT-SEC-028). Os
+identificadores são os do template.
 
 | ID | Caso | Resultado esperado |
 | --- | --- | --- |
@@ -337,7 +392,7 @@ seção 6.1, mais dois da suíte de segurança.
 | CT-UI-023 | URL com barra final (`/chamados/`) e com maiúsculas (`/Chamados`) | Redirecionamento permanente (308 pelo Next e pelo `proxy.ts`) para `/chamados` |
 | CT-UI-024 | Rota antiga da tabela de redirecionamentos (`/signup`) | 301 para a nova |
 | CT-UI-025 | URL inexistente (`/pagina-que-nao-existe`) | **404** com a página de erro do app, não 200 |
-| CT-UI-026 | `/chamados/abc` (id não numérico) e `/chamados/999999` (inexistente) | 404, sem erro 500 e sem mensagem do banco |
+| CT-UI-026 | `/chamados/abc` (id não numérico) | 404, sem erro 500 e sem mensagem do banco |
 | CT-SEC-009 | `/chamados/{id de outro usuário}` | 404, não 403 (R7) |
 | CT-UI-027 | Compartilhar `/chamados?status=fechado&pagina=2` em outra sessão | A mesma visualização filtrada |
 | CT-UI-028 | Qualquer URL de página da aplicação | Em português, sem `/api/`, sem extensão, sem nome de pasta interna |
