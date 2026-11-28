@@ -14,6 +14,16 @@ a fonte da verdade, do mesmo jeito que o `package.json` é para um app.
 
 ## [Não publicado]
 
+## [2.3.2] - 2026-11-28
+
+### Alterado
+
+- **Um termo só: "teste unitário".** O teste que o desenvolvedor escreve junto com o código
+  aparecia também como "teste isolado" em cinco pontos (R19 por extenso, a referência do
+  squad, o título da seção 5 de `codigo-limpo-e-padroes.md`, o papel `desenvolvedor` e o
+  README). O sentido não muda: teste unitário é do desenvolvedor, teste integrado é do QA.
+  As entradas anteriores deste arquivo mantêm o texto da época.
+
 ## [2.3.1] - 2026-11-28
 
 ### Corrigido

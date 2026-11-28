@@ -27,7 +27,7 @@ sobre uma tela vai ao designer de UX, pelo líder.
   importa `next/*` nem `@supabase/*`. Padrão de projeto só quando resolve um problema
   real (R20).
 
-## Teste isolado é seu
+## Teste unitário é seu
 
 Toda mudança chega com os **testes unitários** dela: Vitest, um comportamento por teste,
 determinístico, com o `RF-nnn` no nome. Sem banco e sem rede: o que precisa do Supabase é

@@ -1,7 +1,7 @@
 # Squad multiagente: cada papel tem um dono, e quem escreve não aprova
 
 > Regra **R19**: o trabalho é dividido entre papéis especialistas, e a verificação nunca é
-> feita por quem produziu. O desenvolvedor escreve o teste isolado; o QA, que não escreveu
+> feita por quem produziu. O desenvolvedor escreve o teste unitário; o QA, que não escreveu
 > o código, escreve e roda o teste integrado; a segurança, que não escreveu nem testou,
 > tenta derrubar o que os dois aprovaram. O tamanho do squad acompanha o nível de
 > segurança do projeto (N1 a N4, R7). Os três portões continuam humanos.
@@ -35,7 +35,7 @@ definição dele antes.
 | Papel | Arquivo do agente | Fases | Entrega | Nunca faz |
 | --- | --- | --- | --- | --- |
 | **Arquiteto** | `arquiteto.md` | 1, 2 | Registro de evidências, `specs/<nnnn>-<slug>.md`, `docs/arquitetura.md`, ADR em `docs/decisoes/` | Escrever código de produção |
-| **Desenvolvedor** | `desenvolvedor.md` | 3 | Código, **testes unitários** (teste isolado), TSDoc, migração, seed, `.env.example` | Escrever o teste de integração da própria mudança, aprovar o próprio diff |
+| **Desenvolvedor** | `desenvolvedor.md` | 3 | Código, **testes unitários**, TSDoc, migração, seed, `.env.example` | Escrever o teste de integração da própria mudança, aprovar o próprio diff |
 | **Designer de UX** | `designer-ux.md` | 2, 3, 4 | Fase 2: telas com os quatro estados. Fase 3: resposta, pelo líder, às dúvidas do desenvolvedor sobre uma tela, sem código. Fase 4: revisão de usabilidade, Gestalt, acessibilidade e texto (R17, R21) com a tela aberta em `npm run dev` | Editar código; mudar regra de negócio para "caber no layout" |
 | **QA** | `qa.md` | 4, 5 | **Testes de integração** (inclui o de RLS) e E2E, `qa/roteiro-de-testes.md`, execução no preview, registro de todo defeito como `DEF-nnn` | Corrigir o código que reprovou: devolve ao desenvolvedor |
 | **Segurança** | `seguranca.md` | 2, 4, 6 | Superfície de ataque na spec, checklist contra o diff, scanners, leitura do resultado do teste de RLS, conteúdo do relatório de segurança | Gravar no repositório; rebaixar um achado ALTO sem prova; desligar proteção para passar |
@@ -58,7 +58,7 @@ Cada papel existe porque protege uma fronteira que outro papel cruzaria por conv
 
 - **Arquiteto separado do desenvolvedor**: quem vai construir tende a especificar o que é
   fácil de construir, não o que o usuário pediu.
-- **QA separado do desenvolvedor**: teste isolado por quem escreveu, teste integrado por
+- **QA separado do desenvolvedor**: teste unitário por quem escreveu, teste integrado por
   quem não escreveu. Quem escreveu o código testa a premissa que tinha na cabeça; quem não
   escreveu testa o que a spec diz. É a separação que mais pega defeito.
 - **Segurança separada dos dois**: o papel é adversarial. Ele parte do princípio de que o

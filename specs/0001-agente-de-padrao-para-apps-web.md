@@ -9,7 +9,7 @@
 | **Spec** | `0001-agente-de-padrao-para-apps-web` |
 | **Status** | 🔵 implementada |
 | **Data** | 2026-09-05 · revisada em 2026-11-28 |
-| **Versão alvo** | 2.3.1 (retira a contagem "42 práticas", que não era verificável; a 2.3.0 foi a correção geral depois de revisão independente: CLI do Supabase 3.x, papel `verificador`, restrições reais de ferramenta, scanners em `scripts/scan/`, testes e CI; a 2.2.0 trouxe o squad e as regras R19 a R21; a 2.1.0, os plugins do stack; a 2.0.0 reduziu o escopo a Next.js com Supabase na Vercel) |
+| **Versão alvo** | 2.3.2 (padroniza o termo "teste unitário"; a 2.3.1 retirou a contagem "42 práticas", que não era verificável; a 2.3.0 foi a correção geral depois de revisão independente: CLI do Supabase 3.x, papel `verificador`, restrições reais de ferramenta, scanners em `scripts/scan/`, testes e CI; a 2.2.0 trouxe o squad e as regras R19 a R21; a 2.1.0, os plugins do stack; a 2.0.0 reduziu o escopo a Next.js com Supabase na Vercel) |
 | **Natureza** | conteúdo (Markdown, templates, shell), não é uma aplicação |
 
 ---

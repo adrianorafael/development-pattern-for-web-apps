@@ -171,7 +171,7 @@ guiada por métricas reais do projeto publicado é o `vercel-optimize`, depois d
 
 ---
 
-## 5. O teste isolado é do desenvolvedor
+## 5. O teste unitário é do desenvolvedor
 
 O desenvolvedor entrega a mudança **com** os testes unitários dela: cada commit pequeno
 leva o teste do que mudou. O teste de integração e o E2E são do QA (R19), justamente para

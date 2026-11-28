@@ -46,7 +46,7 @@ restauração ensaiada, LGPD e o OWASP Top 10:2025.
 
 Desde a 2.2.0, o trabalho é dividido entre **oito papéis especialistas**: arquiteto,
 desenvolvedor, designer de UX, QA, segurança, revisor de código, documentador e release. O
-desenvolvedor escreve o teste isolado; o QA, que não escreveu o código, escreve e roda o
+desenvolvedor escreve o teste unitário; o QA, que não escreveu o código, escreve e roda o
 teste integrado; a segurança tenta derrubar os dois. O tamanho do squad segue o nível do
 app: num projeto N1, sem login nem dado pessoal, são só a sessão principal e o
 `verificador`, que faz QA, segurança e revisão num contexto que não escreveu o código. E a
@@ -1336,7 +1336,8 @@ uma regra renumerada, uma referência removida, um contrato de template alterado
   do mesmo jeito que o `package.json` é para um app.
 - Toda publicação é registrada em [CHANGELOG.md](CHANGELOG.md).
 
-**Versão atual: 2.3.1.** A 2.3.1 tira dos documentos a contagem "42 boas práticas de
+**Versão atual: 2.3.2.** A 2.3.2 padroniza o termo "teste unitário" (antes aparecia também como
+"teste isolado"). A 2.3.1 tira dos documentos a contagem "42 boas práticas de
 segurança", cuja lista nunca foi versionada. A 2.3.0 (2026-11-28) reúne as correções de uma revisão completa da
 skill: comandos do CLI do Supabase 3.x com `--remote`, o papel `verificador` para N1,
 restrição real de ferramentas nos papéis, scanners copiados para `scripts/scan/` no app,
