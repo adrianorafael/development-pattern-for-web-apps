@@ -9,7 +9,7 @@
 | **Spec** | `0001-agente-de-padrao-para-apps-web` |
 | **Status** | 🔵 implementada |
 | **Data** | 2026-09-05 · revisada em 2026-11-28 |
-| **Versão alvo** | 2.3.0 (correção geral depois de revisão independente: CLI do Supabase 3.x, papel `verificador`, restrições reais de ferramenta, scanners em `scripts/scan/`, testes e CI; a 2.2.0 trouxe o squad e as regras R19 a R21; a 2.1.0, os plugins do stack; a 2.0.0 reduziu o escopo a Next.js com Supabase na Vercel) |
+| **Versão alvo** | 2.3.1 (retira a contagem "42 práticas", que não era verificável; a 2.3.0 foi a correção geral depois de revisão independente: CLI do Supabase 3.x, papel `verificador`, restrições reais de ferramenta, scanners em `scripts/scan/`, testes e CI; a 2.2.0 trouxe o squad e as regras R19 a R21; a 2.1.0, os plugins do stack; a 2.0.0 reduziu o escopo a Next.js com Supabase na Vercel) |
 | **Natureza** | conteúdo (Markdown, templates, shell), não é uma aplicação |
 
 ---
@@ -59,7 +59,7 @@ mesmas exigências de segurança, ambiente, migração, deploy e teste.
 | RF-017 | Decide, a cada modificação de um app, quais documentos precisam ser atualizados no mesmo commit. |
 | RF-018 | Impede que qualquer artefato do projeto credite uma ferramenta de IA como autora. |
 | RF-019 | Abre toda sessão com as seis perguntas de bootstrap, num único lote: repositório, projeto Vercel e banco, dados e usuários (incluindo "há API paga?"), identidade do app, quem testa, acesso à Vercel. |
-| RF-020 | Cobre os 42 itens da lista de segurança para vibecoding sem regra nova: cada item tem um lugar nomeado (regra, referência, seção, template, piso `P1` a `P18` ou caso de teste), entre eles RLS em toda tabela, Storage privado, Supabase Auth, conferência de pacote antes de instalar, lockfile e `npm ci`, Dependabot, ambiente isolado do agente, prompt injection, OWASP Top 10 a partir de N2, revisor humano a partir de N3, LGPD (campo, finalidade, retenção, exclusão e exportação), teto de gasto, backup com restauração ensaiada e varredura de estranho rota por rota. |
+| RF-020 | Cobre as boas práticas de segurança para vibecoding sem regra nova: cada prática tem um lugar nomeado (regra, referência, seção, template, piso `P1` a `P18` ou caso de teste), entre eles RLS em toda tabela, Storage privado, Supabase Auth, conferência de pacote antes de instalar, lockfile e `npm ci`, Dependabot, ambiente isolado do agente, prompt injection, OWASP Top 10 a partir de N2, revisor humano a partir de N3, LGPD (campo, finalidade, retenção, exclusão e exportação), teto de gasto, backup com restauração ensaiada e varredura de estranho rota por rota. |
 | RF-021 | Trata documentação como parte da entrega (R13): sempre que o agente produz ou altera código, ele documenta para quem nunca viu o projeto, explicando o porquê, na profundidade do porte; comenta decisão não óbvia, regra de negócio, contorno de bug e trecho de segurança; escreve TSDoc nas exportações públicas; registra dependência com motivo; mantém `.env.example`, README e, quando aplicáveis, `docs/arquitetura.md`, `docs/decisoes/`, `docs/seguranca.md`, `docs/banco-de-dados.md` e `docs/api.md`; roda a verificação obrigatória com busca global pelo nome do que mudou; e encerra com o relatório de documentação. |
 | RF-022 | No bootstrap de um projeto novo, instala ou atualiza os plugins do Claude Code `vercel/vercel-plugin`, `supabase-community/supabase-plugin`, `ChromeDevTools/chrome-devtools-mcp` e `pbakaus/impeccable`, sempre a partir do repositório original no GitHub, nunca de cópia, espelho ou marketplace intermediário. |
 | RF-023 | Divide o trabalho num squad de oito papéis (arquiteto, desenvolvedor, designer de UX, QA, segurança, revisor de código, documentador, release) conduzido pela sessão principal, com definições prontas em `assets/agents/` publicadas pelo plugin; o squad cresce com o nível N1 a N4, mas em todo nível o contexto que verifica não é o que escreveu; o desenvolvedor escreve o teste unitário e o QA o de integração; os três portões continuam humanos; funciona com subagentes, com agent teams (experimental) e, em agente sem subagentes, com sessões sequenciais. |
@@ -162,9 +162,9 @@ RF-009
   ENTÃO a fumaça passa inteira
 
 RF-020
-  DADO a lista de 42 itens de segurança para vibecoding
-  QUANDO cada item é procurado na skill
-  ENTÃO cada um aponta para um arquivo e uma seção que existem, e os IDs novos
+  DADO as práticas de segurança que o RF-020 nomeia
+  QUANDO cada uma é procurada na skill
+  ENTÃO cada uma aponta para um arquivo e uma seção que existem, e os IDs novos
     (P13, P14, CT-SEC-031 a 033, CT-MIG-011, CT-LGPD-001 a 004) aparecem com o mesmo
     texto na referência e no template do roteiro
 
@@ -217,7 +217,7 @@ RF-018
 | CT-018 | RF-018 | O histórico deste repositório não tem nenhum trailer de atribuição de IA |
 | CT-019 | não se aplica | Busca pelos termos da trilha removida na 2.0.0 e do banco e armazenamento substituídos pelo Supabase (listados na entrada [2.0.0] do `CHANGELOG.md`, que é histórico) em `skills/`, `README.md`, `docs/` e `specs/` não acha nada |
 | CT-020 | RF-019 | A Fase 0 do `SKILL.md`, a de `fluxo-spec-driven.md` e o README listam as mesmas seis perguntas |
-| CT-021 | RF-020 | **Parte não verificável hoje:** a lista dos 42 itens, com o destino de cada um, não está versionada neste repositório (questão em aberto 5). Verificável: os casos CT-SEC-031 a 033, CT-MIG-011 e CT-LGPD-001 a 004 têm texto idêntico em `roteiro-de-testes-cowork.md` e `roteiro-de-testes.template.md` |
+| CT-021 | RF-020 | Para cada prática nomeada no RF-020, `grep` acha o arquivo que a trata; os casos CT-SEC-031 a 033, CT-MIG-011 e CT-LGPD-001 a 004 têm texto idêntico em `roteiro-de-testes-cowork.md` e `roteiro-de-testes.template.md` |
 | CT-022 | RF-020 | `dependabot.yml.template` é YAML válido e só usa chaves da referência de opções do Dependabot |
 | CT-023 | RF-021 | `scan-doc-sync.sh` acusa, num repositório descartável, `TODO` sem descrição, exportação de `lib/` sem TSDoc, `process.env` ausente do `.env.example`, pacote novo sem registro no CHANGELOG, e `route.ts`, migração ou `proxy.ts` mudados sem o documento de `docs/` correspondente; e sai limpo quando a documentação acompanha |
 | CT-024 | RF-021 | Os templates `.ts` da skill passam em `tsc --strict --noEmit` e toda exportação deles tem TSDoc |
@@ -298,10 +298,10 @@ comportamento (questão em aberto 3) ou o roteiro de QA do app construído.
    verificação é estrutural: nenhuma mede o que o agente de fato faz com a skill carregada.
 4. Os comandos de instalação das skills externas (`npx skills add`, `skillspector`) foram
    conferidos na documentação e no código de cada repositório, nunca executados aqui.
-5. Versionar a lista das 42 boas práticas de segurança para vibecoding com o lugar de cada
-   uma na skill (regra, referência, seção, piso ou caso de teste). O README, a página e o
-   RF-020 citam o número, mas a lista em si nunca entrou no repositório, então a cobertura
-   não pode ser conferida por quem chega depois.
+5. Resolvida na 2.3.1: o README, a página e o RF-020 citavam "42 boas práticas de
+   segurança", mas a lista nunca entrou no repositório, então a contagem não podia ser
+   conferida. O número saiu dos documentos; o RF-020 passa a valer pelas práticas que ele
+   mesmo nomeia. A entrada 2.0.0 do CHANGELOG mantém o número, por ser registro histórico.
 
 ---
 

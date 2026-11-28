@@ -39,7 +39,7 @@ Ela codifica **vinte e uma regras inegociáveis** e um **pipeline de oito fases*
 com um papel dono, e três portões duros: nada de código sem spec aprovada, nada de push sem
 a versão e a documentação atualizadas no mesmo ramo, nada de produção sem alvo nomeado e
 caminho de volta. Por dentro dessas
-regras, cobre uma lista de **42 boas práticas de segurança para vibecoding**: da higiene do
+regras, cobre as **boas práticas de segurança para vibecoding**: da higiene do
 próprio agente (pasta isolada, comandos lidos antes de aprovados, prompt injection, segredo
 fora do chat) a RLS, Storage privado, pacotes conferidos antes de instalar, backup com
 restauração ensaiada, LGPD e o OWASP Top 10:2025.
@@ -1336,7 +1336,8 @@ uma regra renumerada, uma referência removida, um contrato de template alterado
   do mesmo jeito que o `package.json` é para um app.
 - Toda publicação é registrada em [CHANGELOG.md](CHANGELOG.md).
 
-**Versão atual: 2.3.0.** A 2.3.0 (2026-11-28) reúne as correções de uma revisão completa da
+**Versão atual: 2.3.1.** A 2.3.1 tira dos documentos a contagem "42 boas práticas de
+segurança", cuja lista nunca foi versionada. A 2.3.0 (2026-11-28) reúne as correções de uma revisão completa da
 skill: comandos do CLI do Supabase 3.x com `--remote`, o papel `verificador` para N1,
 restrição real de ferramentas nos papéis, scanners copiados para `scripts/scan/` no app,
 testes dos scanners e CI, e o token da Vercel em `.env`. A 2.2.0 traz o squad multiagente de
@@ -1344,7 +1345,7 @@ oito papéis (R19), código limpo e padrões de projeto (R20), interface usável
 rápida (R21) e as skills oficiais da Vercel, do Supabase, da Cloudflare e da NVIDIA,
 atualizadas e varridas. A 2.1.0 faz o bootstrap instalar os plugins da Vercel, da Supabase,
 do Chrome DevTools e do Impeccable, sempre do repositório original. A 2.0.0 dedicou a skill
-a apps Next.js com Supabase na Vercel, passou a cobrir as 42 boas práticas de segurança para
+a apps Next.js com Supabase na Vercel, passou a cobrir as boas práticas de segurança para
 vibecoding e redefiniu R9 e R10; o detalhe está no [CHANGELOG.md](CHANGELOG.md).
 
 Correções e adições são bem-vindas: abra uma issue ou um pull request.

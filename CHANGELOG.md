@@ -14,6 +14,16 @@ a fonte da verdade, do mesmo jeito que o `package.json` é para um app.
 
 ## [Não publicado]
 
+## [2.3.1] - 2026-11-28
+
+### Corrigido
+
+- **Sai a contagem "42 boas práticas de segurança para vibecoding"** do README, da página e
+  da spec (RF-020, critério de aceite e CT-021). A lista com os 42 itens e o lugar de cada um
+  na skill nunca foi versionada, então o número não podia ser conferido por ninguém (R4). O
+  conteúdo não muda: as práticas continuam cobertas e nomeadas. A entrada 2.0.0 deste
+  arquivo mantém o número, por ser registro histórico.
+
 ## [2.3.0] - 2026-11-28
 
 Correção geral depois de uma revisão completa da 2.2.0, feita por leitores independentes
