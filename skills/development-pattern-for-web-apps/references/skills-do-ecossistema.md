@@ -37,7 +37,8 @@ O catálogo abaixo é o que **existe**; o que cada projeto **precisa** depende d
 
 O SkillSpector **só é exigido quando se vai instalar ou atualizar skill ou plugin de
 terceiro**. Um projeto N1 que não instala nenhum não precisa de Python, de `uv` nem do
-scanner. As demais skills do catálogo são opcionais e entram quando o projeto tem o caso
+scanner. Em **N3 e N4** ele é sempre exigido, porque o `security-audit` é obrigatório e
+precisa ser varrido antes de entrar (§2). As demais skills do catálogo são opcionais e entram quando o projeto tem o caso
 de uso da coluna "Quando".
 
 ### A fotografia
@@ -120,6 +121,10 @@ leitura semântica do código), mora em `skills/skill-inspector/` do mesmo repos
 
 Se a pessoa não quiser instalar o CLI, a revisão segue manual, pelo roteiro do próprio
 `skill-inspector` ("Manual Fallback"), e o relatório diz que a linha estática não rodou.
+Isso vale **só em N1 e N2**. Em N3 e N4, sem o CLI não há varredura estática, sem
+varredura o `security-audit` não entra, e sem ele o relatório de segurança não fecha
+(§5): o agente diz isso à pessoa e para. Quem decide instalar é ela; o agente não troca a
+varredura pela leitura manual por conta própria.
 
 ### 2.2 Varrer
 
@@ -280,6 +285,7 @@ skill, no commit `5a37a63`, em 2026-11-28:
 | Fase | Skill | Uso |
 | --- | --- | --- |
 | 0 Bootstrap (uma vez por projeto) | `skill-inspector` + `skillspector` | Varrer e instalar o que o nível pede |
+| Auditoria avulsa (projeto que já existe) | `skillspector`, depois `security-audit` | Conferir o que está instalado, varrer o que falta, auditar (abaixo) |
 | 1 Pesquisa | `supabase` | Conferir a API atual de Auth, RLS e Storage antes da spec |
 | 2 Spec | `supabase-postgres-best-practices` | Modelo de dados, índices e políticas que a spec declara |
 | 3 Build | A de boas práticas de React, `vercel-composition-patterns`, `supabase` | Escrever |
@@ -302,12 +308,37 @@ skill, no commit `5a37a63`, em 2026-11-28:
 - **Execução do código do alvo** só em sandbox com rede desligada; sem sandbox, o achado
   fica `needs_validation` (regra da própria skill).
 
+### Auditoria avulsa, num projeto que já existe
+
+O bootstrap roda uma vez por projeto, e o release só no fim de um ciclo. Quem entra num
+projeto pronto **só para auditar** não passa por nenhum dos dois, e é aí que as duas
+ferramentas ficavam para trás. O caminho é este, na ordem:
+
+1. **Decidir o nível** (R7) pelo que o app guarda hoje, com a tabela de
+   [linha-de-base-de-seguranca.md](linha-de-base-de-seguranca.md). Na dúvida, o nível de
+   cima: o nível só sobe.
+2. **Conferir o que está instalado**: o `skills-lock.json` do projeto registra as skills
+   avulsas e o commit de cada uma (§2.5). Só duas skills do catálogo vêm em plugin (acima,
+   "Sobreposição com os plugins"); o `security-audit` não é uma delas, então ausente do
+   lock quer dizer não instalado por este procedimento.
+3. **Em N1 e N2**: checklist, scanners e `npm audit`; o `security-audit` em modo de
+   orientação, se estiver instalado.
+4. **Em N3 e N4**: o `security-audit` em **auditoria completa** é obrigatório. Se faltar,
+   o agente propõe a instalação pela §2 (SkillSpector do commit fixo, varredura, `npx
+   skills add`, commit do lock conferido) e espera o sim da pessoa.
+
+**Em N3 e N4, ausência bloqueia, não se anota.** Sem o SkillSpector e o `security-audit`
+rodados, o relatório de segurança **não fecha** e o portão não abre: o agente entrega o
+que verificou como relatório parcial, com o título dizendo isso, e diz à pessoa o que falta.
+Ele não substitui a ferramenta por uma leitura própria nem declara a ausência como item
+resolvido. Só a pessoa pode seguir sem ela, e a decisão dela, com o nome, vai no relatório.
+
 ---
 
 ## 6. Checklist
 
 - [ ] Instalado só o que o nível pede (§1); N1 sem skill externa obrigatória
-- [ ] `skillspector` instalado do commit fixo, com o sim da pessoa, ou ausência declarada no relatório
+- [ ] `skillspector` instalado do commit fixo, com o sim da pessoa; em N1 e N2, ausência declarada no relatório; em N3 e N4, ausência bloqueia o relatório (§5)
 - [ ] Toda skill e todo plugin de terceiro varridos antes de instalar e a cada mudança de commit; nenhum `REJECT` instalado
 - [ ] O `commit` no `skills-lock.json` é o commit varrido; `skills-lock.json` versionado
 - [ ] Tudo instalado do repositório original
@@ -315,3 +346,4 @@ skill, no commit `5a37a63`, em 2026-11-28:
 - [ ] `npx skills check` rodado no bootstrap e no início do ciclo de release, nunca entre a Fase 4 e o push; data no `AGENTS.md`
 - [ ] Conflito entre skill externa e regra resolvido a favor da regra, e dito no relatório
 - [ ] `security-audit` em modo de orientação na Fase 4; auditoria completa em N3 e N4, antes do primeiro release e a cada mudança de autenticação, dado sensível, pagamento ou webhook, com saída fora do repositório
+- [ ] Auditoria avulsa de projeto que já existe: nível decidido, `skills-lock.json` conferido, e em N3 e N4 `security-audit` em auditoria completa, ou relatório marcado como parcial (§5)

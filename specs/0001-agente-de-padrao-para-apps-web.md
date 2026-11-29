@@ -70,6 +70,7 @@ mesmas exigências de segurança, ambiente, migração, deploy e teste.
 | RF-028 | Tem um papel `verificador` para N1 (QA, segurança e revisão num contexto que não escreveu o código); restringe os papéis por `disallowedTools` (nenhum papel de leitura edita arquivo; só a segurança delega, para a auditoria completa); dispensa a spec e o squad na mudança trivial, e só isso; registra todo defeito como `DEF-nnn`, reconfirmado por quem achou, com teto de três voltas. |
 | RF-029 | Ensina os comandos do CLI do Supabase 3.x (alvo local por padrão, `--remote` para o projeto vinculado, `--remote=<ref>` para produção sem trocar o vínculo) e do CLI da Vercel conferidos na ajuda da versão instalada, com a versão e a data ao lado; nunca migra dentro do build. |
 | RF-030 | Verifica a si mesma: `tests/scanners.sh` prova os scanners e os hooks contra exemplos bons e ruins, `tests/consistencia.sh` confere contagens, versão única, orçamento do `SKILL.md`, cabeçalho dos papéis, links e comandos que não podem voltar, e o workflow `verificar.yml` roda os dois a cada push e pull request. |
+| RF-031 | Dá um caminho para auditoria avulsa de projeto que já existe, fora do bootstrap e do release, e em N3 e N4 exige o SkillSpector e o `security-audit` em auditoria completa: a ausência deles deixa o relatório de segurança parcial e o portão fechado, nunca só anotada. |
 
 ## 4. Requisitos não funcionais
 
@@ -230,6 +231,7 @@ RF-018
 | CT-031 | RF-027 | `bash tests/consistencia.sh`: descrição do `SKILL.md` com até 1.024 caracteres, até 1.536 somada ao `when_to_use`, arquivo com menos de 500 linhas e até 17.500 caracteres. Leitura a frio (manual, a cada versão que mexe no `SKILL.md`): um agente que lê só o `SKILL.md` sabe o nível, o tamanho do squad e não viola R3, R7, R15, R17, R18 nem R19 |
 | CT-032 | RF-029 | `bash tests/consistencia.sh`: nenhum arquivo da skill usa `--linked` nem `db reset --local`. Manual, a cada versão maior de um dos CLIs: `--help` de cada comando citado, relido numa instalação temporária |
 | CT-033 | RF-030 | O workflow `verificar.yml` passa no push desta versão |
+| CT-034 | RF-031 | O roteamento do `SKILL.md` tem a linha de auditoria que nomeia `security-audit` e SkillSpector; `skills-do-ecossistema.md` §5 tem a subseção de auditoria avulsa; o checklist dela, o template do relatório e o papel `seguranca` dizem que em N3 e N4 a ausência bloqueia o relatório |
 
 **Requisitos sem caso de teste neste repositório**, declarados por nome, como a R11 exige:
 RF-001 (a skill carrega sozinha), RF-004, RF-005, RF-006, RF-007, RF-011, RF-012, RF-013 e

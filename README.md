@@ -121,9 +121,10 @@ depreciadas e não aparecem em nenhum comando desta skill.
   repositório já privado (R2)
 - Acesso de rede a nextjs.org, vercel.com, supabase.com, tailwindcss.com e GitHub: a skill lê
   as fontes ao vivo em vez de citar uma cópia
-- Opcionais, só para o SkillSpector, e só quando for instalar skill ou plugin de terceiro:
+- Só para o SkillSpector, e só quando for instalar skill ou plugin de terceiro:
   Python 3.12 ou 3.13 e o [`uv`](https://docs.astral.sh/uv/). Um projeto N1 que não instala
-  nenhum não precisa deles
+  nenhum não precisa deles; em N3 e N4 eles são obrigatórios, porque o `security-audit` é
+  obrigatório e precisa ser varrido antes de entrar
 
 ## Instalação
 
@@ -380,8 +381,10 @@ O nível sai da resposta 3 do bootstrap e é confirmado na spec; só sobe, nunca
 
 A auditoria completa do `security-audit` roda em N3 e N4, antes do primeiro release e a cada
 mudança de autenticação, dado sensível, pagamento ou webhook. Na validação de todo nível com
-papel de segurança, ele roda em modo de orientação, no diff. O revisor humano de N3 e N4 é
-uma pessoa nomeada na spec: sem o nome, o portão não abre.
+papel de segurança, ele roda em modo de orientação, no diff. Numa auditoria avulsa de um
+projeto que já existe, fora do bootstrap e do release, vale o mesmo: em N3 e N4, sem o
+`security-audit` e o SkillSpector rodados, o relatório de segurança sai como parcial e não
+fecha. O revisor humano de N3 e N4 é uma pessoa nomeada na spec: sem o nome, o portão não abre.
 
 **Mudança trivial não passa pelo squad.** Ajuste de texto, cor, typo ou patch de
 dependência dispensa a spec e o squad. Continuam valendo as regras (R1, R4, R5, R6, R7,
@@ -467,7 +470,7 @@ temporária, anotar o commit, varrer com o SkillSpector, instalar com `npx skill
 conferir que o `commit` gravado no `skills-lock.json` é o que foi varrido; se não for,
 remover e repetir. Os plugins passam pela mesma varredura. O próprio SkillSpector é
 instalado de um commit fixo, e só é exigido quando se vai instalar skill ou plugin de
-terceiro. A conferência de atualização acontece no bootstrap e no início de cada ciclo de
+terceiro, o que em N3 e N4 sempre acontece. A conferência de atualização acontece no bootstrap e no início de cada ciclo de
 release, nunca entre a validação e o push. E nenhuma skill externa vence as regras: a de
 deploy não atravessa o portão de produção, a de escrita em inglês não substitui a R17.
 → [`skills-do-ecossistema.md`](skills/development-pattern-for-web-apps/references/skills-do-ecossistema.md)
@@ -1336,7 +1339,10 @@ uma regra renumerada, uma referência removida, um contrato de template alterado
   do mesmo jeito que o `package.json` é para um app.
 - Toda publicação é registrada em [CHANGELOG.md](CHANGELOG.md).
 
-**Versão atual: 2.3.2.** A 2.3.2 padroniza o termo "teste unitário" (antes aparecia também como
+**Versão atual: 2.4.0.** A 2.4.0 fecha a porta por onde uma auditoria de N3 ou N4 saía sem
+as ferramentas da NVIDIA e da Cloudflare: caminho para auditoria avulsa de projeto que já
+existe, as duas nomeadas no roteamento do `SKILL.md`, e ausência que bloqueia o relatório
+em vez de ser só anotada. A 2.3.2 padroniza o termo "teste unitário" (antes aparecia também como
 "teste isolado"). A 2.3.1 tira dos documentos a contagem "42 boas práticas de
 segurança", cuja lista nunca foi versionada. A 2.3.0 (2026-11-28) reúne as correções de uma revisão completa da
 skill: comandos do CLI do Supabase 3.x com `--remote`, o papel `verificador` para N1,
