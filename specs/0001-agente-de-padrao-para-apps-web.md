@@ -192,6 +192,12 @@ RF-018
   DADO uma mensagem de commit contendo "Co-Authored-By: Claude"
   QUANDO o hook commit-msg roda
   ENTÃO o commit é recusado, com a linha ofensora e o número dela na tela
+
+RF-031
+  DADO um projeto N3 ou N4 que já existe, aberto só para uma auditoria de segurança
+  QUANDO o SkillSpector ou o security-audit não estão instalados e a pessoa não autoriza instalar
+  ENTÃO o relatório de segurança sai como parcial, o portão não abre, e a ausência não aparece
+    como item resolvido
 ```
 
 ## 9. Casos de teste

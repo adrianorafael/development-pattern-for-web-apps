@@ -93,6 +93,7 @@ O mesmo vale depois de uma troca grande de mãos (outro agente, outra pessoa, me
 - [ ] Sessão é do Supabase Auth: login por `signInWithPassword` (sessão nova a cada login), logout por `signOut()`, e a troca de senha encerra as outras sessões com `signOut({ scope: 'others' })`. Expiração por inatividade não é código do app: se a spec exige, é configuração de sessões do painel do Auth, anotada em `docs/seguranca.md`
 - [ ] Mensagem de login idêntica para usuário inexistente e senha errada
 - [ ] Erros logados, nunca exibidos com detalhe técnico
+- [ ] Em N3 e N4, inclusive numa auditoria avulsa de app que já existe: SkillSpector e `security-audit` em auditoria completa rodados; sem eles, o relatório é parcial e o push não passa ([skills-do-ecossistema.md](skills-do-ecossistema.md) §5)
 
 ### Proteções desligadas: recuse e explique
 

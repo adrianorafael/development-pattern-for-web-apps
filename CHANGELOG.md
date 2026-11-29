@@ -16,7 +16,7 @@ a fonte da verdade, do mesmo jeito que o `package.json` é para um app.
 
 ## [2.4.0] - 2026-11-29
 
-Uma auditoria de segurança num projeto N3 já existente terminou sem o SkillSpector (NVIDIA)
+Uma auditoria de segurança num projeto N3 ou N4 já existente terminou sem o SkillSpector (NVIDIA)
 e sem o `security-audit` (Cloudflare), e o relatório passou. Três pontos da skill
 facilitaram isso; esta versão fecha os três. Versão MINOR: nenhuma regra muda de número,
 mas N3 e N4 passam a exigir o que antes era só recomendado.
@@ -29,7 +29,8 @@ mas N3 e N4 passam a exigir o que antes era só recomendado.
   no bootstrap (uma vez por projeto) e no release.
 - **Linha nova no roteamento do `SKILL.md`**: "Auditar a segurança, inclusive de app que já
   existe", nomeando `security-audit` e SkillSpector. A Fase 0 também passa a nomear as duas.
-- RF-031 e CT-034 na spec desta skill.
+- Item no checklist de revisão (autenticação e autorização) apontando para o bloqueio em N3 e N4.
+- RF-031, critério de aceite e CT-034 na spec desta skill.
 
 ### Alterado
 
@@ -39,8 +40,10 @@ mas N3 e N4 passam a exigir o que antes era só recomendado.
   N1 e N2), no template do relatório de segurança, no papel `seguranca` e na Fase 6 de
   `fluxo-spec-driven.md`. Seguir sem eles é decisão da pessoa, registrada com o nome dela.
 - O SkillSpector, com Python e `uv`, deixa de ser opcional em N3 e N4 (README e página).
-- Sai do `SKILL.md` a frase de abertura sobre "tornar o chute estruturalmente difícil",
-  para caber a linha nova no orçamento de 17.500 caracteres.
+- Para caber a linha nova no orçamento de 17.500 caracteres do `SKILL.md`: sai a frase de
+  abertura sobre "tornar o chute estruturalmente difícil", a linha de roteamento de skills
+  de terceiros deixa de listar os quatro fornecedores entre parênteses, e "Comandos e o que
+  cada resposta decide" vira "Comandos".
 
 ## [2.3.2] - 2026-11-28
 
