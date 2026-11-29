@@ -368,7 +368,8 @@ posterior (R13):
 2. Segurança: o relatório de segurança do release, gravado pelo documentador em
    `docs/seguranca/<AAAA-MM-DD>-<versao>.md`. Em N3 e N4, a auditoria completa do
    `security-audit` antes do primeiro release e a cada mudança de autenticação, dado
-   sensível, pagamento ou webhook.
+   sensível, pagamento ou webhook. Sem ela, o relatório não fecha (auditoria avulsa e
+   bloqueio em [skills-do-ecossistema.md](skills-do-ecossistema.md) §5).
 3. Release: subir a versão no `package.json`, justificar o nível SemVer, datar o CHANGELOG,
    rodar `vercel pull --environment=preview && vercel build`, conferir a migração contra a
    versão anterior do código (R10).

@@ -331,7 +331,9 @@ do portão; o commit sai sem atribuição de IA <span class="c">(R18)</span>
     O nível sai da terceira resposta do bootstrap e é confirmado na spec; só sobe, nunca desce. São nove
     definições de agente: os oito papéis especialistas e o <code>verificador</code>. A auditoria completa do
     <code>security-audit</code> roda em N3 e N4, antes do primeiro release e a cada mudança de autenticação,
-    dado sensível, pagamento ou webhook.</p>
+    dado sensível, pagamento ou webhook. Numa auditoria avulsa de um projeto que já existe vale o mesmo: em N3
+    e N4, sem o <code>security-audit</code> e o SkillSpector rodados, o relatório de segurança sai como parcial
+    e não fecha.</p>
 
   <div class="mt-6 grid gap-5 lg:grid-cols-3">
     <div class="cartao"><h3>Restrição de ferramentas, dita com franqueza</h3>
@@ -1202,8 +1204,9 @@ do portão; o commit sai sem atribuição de IA <span class="c">(R18)</span>
   <p class="prosa mt-4 max-w-3xl text-base/7 text-gray-600 dark:text-gray-400">
     Pré-requisito de máquina: Node.js 22.20 ou mais novo, que é o mínimo do CLI <code>skills</code> 1.9.1
     (<code>&gt;=22.20.0</code> em <code>engines</code>), e porque o seed roda o arquivo <code>.ts</code> direto no
-    Node; a execução direta de <code>.ts</code> do seed foi conferida no 24. Opcionais, só para o SkillSpector e só quando for instalar skill ou plugin de terceiro: Python 3.12
-    ou 3.13 e o <code>uv</code>.</p>
+    Node; a execução direta de <code>.ts</code> do seed foi conferida no 24. Só para o SkillSpector e só quando for instalar skill ou plugin de terceiro: Python 3.12
+    ou 3.13 e o <code>uv</code>, obrigatórios em N3 e N4, porque o <code>security-audit</code> é obrigatório e
+    precisa ser varrido antes de entrar.</p>
 
   <div class="mt-10 grid gap-5 lg:grid-cols-2">
     <div class="min-w-0 space-y-5">
@@ -1352,7 +1355,7 @@ do portão; o commit sai sem atribuição de IA <span class="c">(R18)</span>
 <footer class="divisoria interno py-10">
   <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
     <p class="text-sm/6 text-gray-500 dark:text-gray-500">
-      Feito por <a href="https://github.com/adrianorafael" class="link">@adrianorafael</a> · versão 2.3.2
+      Feito por <a href="https://github.com/adrianorafael" class="link">@adrianorafael</a> · versão 2.4.0
     </p>
     <nav aria-label="Links do rodapé" class="flex flex-wrap gap-x-5 gap-y-2 text-sm/6">
       <a href="https://github.com/adrianorafael/development-pattern-for-web-apps" class="link">Código no GitHub</a>

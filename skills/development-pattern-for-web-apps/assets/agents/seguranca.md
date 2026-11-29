@@ -41,7 +41,7 @@ npm audit --omit=dev
 3. O **teste de RLS** é escrito e rodado pelo QA. Você lê o teste e o resultado, e diz o que
    ele deixou de cobrir; não escreve o teste.
 4. A skill `security-audit` da Cloudflare em **modo de orientação**, focada no diff, quando
-   instalada.
+   instalada. Em N3 e N4 ela é obrigatória: se faltar, diga ao líder antes de revisar.
 
 ## Auditoria completa
 
@@ -51,6 +51,11 @@ isolados e grava **apenas** no diretório de saída fora do repositório, que vo
 pedido. É o único caso em que você delega, e o único em que algo é gravado sob o seu papel.
 Nenhuma sondagem em endpoint publicado. Os achados confirmados entram no relatório; os que
 precisam de validação viram caso de teste do QA.
+
+Numa **auditoria avulsa** de projeto que já existe, fora do bootstrap e do release, vale o
+mesmo: em N3 e N4, `security-audit` em auditoria completa. Sem ele, ou sem o SkillSpector
+para instalá-lo, o relatório sai como parcial e não fecha; você não declara a ausência como
+item resolvido (`references/skills-do-ecossistema.md` §5).
 
 ## Skills e plugins de terceiros
 

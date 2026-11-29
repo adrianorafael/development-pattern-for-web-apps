@@ -30,9 +30,14 @@ A conclusão informa a decisão; quem abre o portão é a pessoa.
 | Checklist de revisão contra `git diff main...HEAD` | `<itens que falharam>` | `references/checklist-de-revisao.md` |
 | Teste de RLS com a publishable key (escrito e rodado pelo QA, lido pela segurança) | `<CT-SEC-nnn passaram>` | `<saída de npm run test:integration>` |
 | Cookie de sessão | `<SameSite=Lax e Path=/ presentes; HttpOnly ausente por projeto do @supabase/ssr; o site só responde em HTTPS (HSTS)>` | `<cabeçalho Set-Cookie, sem o valor>` |
-| `security-audit` (Cloudflare), modo | `<orientação / auditoria completa / não instalada>` | `<pasta de saída fora do repositório, quando auditoria completa>` |
+| `security-audit` (Cloudflare), modo | `<orientação / auditoria completa / não instalada (só N1 e N2)>` | `<pasta de saída fora do repositório, quando auditoria completa>` |
 | Skills e plugins instalados ou atualizados neste ciclo | `<nenhum / lista, com o veredito APPROVE ou CAUTION de cada um>` | `<commit varrido e resumo da saída do skillspector>` |
 | Cabeçalhos de segurança no preview | `<conferidos>` | `<URL de preview, sem token>` |
+
+Em N3 e N4, `security-audit` "não instalada" ou SkillSpector ausente **não fecha este
+relatório**: ele sai com o título "Relatório parcial" e o portão não abre
+([skills-do-ecossistema.md](../references/skills-do-ecossistema.md) §5). Seguir sem eles
+é decisão da pessoa, registrada aqui com o nome dela.
 
 Skill com veredito de rejeição não aparece aqui: ela não foi instalada. O
 `skills-lock.json` diz o que está instalado, não o que foi aprovado: a evidência do

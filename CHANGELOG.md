@@ -14,6 +14,34 @@ a fonte da verdade, do mesmo jeito que o `package.json` é para um app.
 
 ## [Não publicado]
 
+## [2.4.0] - 2026-11-29
+
+Uma auditoria de segurança num projeto N3 já existente terminou sem o SkillSpector (NVIDIA)
+e sem o `security-audit` (Cloudflare), e o relatório passou. Três pontos da skill
+facilitaram isso; esta versão fecha os três. Versão MINOR: nenhuma regra muda de número,
+mas N3 e N4 passam a exigir o que antes era só recomendado.
+
+### Adicionado
+
+- **Auditoria avulsa de projeto que já existe**, em `skills-do-ecossistema.md` §5, com
+  linha própria na tabela do pipeline: decidir o nível, conferir o `skills-lock.json` e, em
+  N3 e N4, `security-audit` em auditoria completa. Antes, as duas ferramentas só apareciam
+  no bootstrap (uma vez por projeto) e no release.
+- **Linha nova no roteamento do `SKILL.md`**: "Auditar a segurança, inclusive de app que já
+  existe", nomeando `security-audit` e SkillSpector. A Fase 0 também passa a nomear as duas.
+- RF-031 e CT-034 na spec desta skill.
+
+### Alterado
+
+- **Em N3 e N4, ausência bloqueia, não se anota.** Sem o SkillSpector e o `security-audit`
+  rodados, o relatório de segurança sai como parcial e o portão não abre. Mudou no
+  checklist de `skills-do-ecossistema.md`, na §2.1 (a revisão manual sem o CLI vale só em
+  N1 e N2), no template do relatório de segurança, no papel `seguranca` e na Fase 6 de
+  `fluxo-spec-driven.md`. Seguir sem eles é decisão da pessoa, registrada com o nome dela.
+- O SkillSpector, com Python e `uv`, deixa de ser opcional em N3 e N4 (README e página).
+- Sai do `SKILL.md` a frase de abertura sobre "tornar o chute estruturalmente difícil",
+  para caber a linha nova no orçamento de 17.500 caracteres.
+
 ## [2.3.2] - 2026-11-28
 
 ### Alterado

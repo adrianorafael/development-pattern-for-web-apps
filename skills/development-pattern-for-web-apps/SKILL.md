@@ -18,9 +18,6 @@ Versões conferidas com `npm view` em 2026-11-28: next 16.4.6, react 19.3.1, tai
 projeto antes de codar (R4). O CLI do Supabase 3.x age no banco **local** por padrão; o
 projeto hospedado exige `--remote`.
 
-Ela torna o chute **estruturalmente difícil**: símbolo rastreável a uma fonte lida na
-sessão, dado por parâmetro vinculado, código verificado por quem não o escreveu.
-
 ---
 
 ## Como esta skill é usada
@@ -99,11 +96,11 @@ ou CLI com token?
 Antes do primeiro commit: pasta isolada; nível e squad definidos; `.gitignore`,
 `.env.example` e `lib/env.ts`; os quatro scanners copiados para `scripts/scan/`; primeira
 varredura; hooks `pre-commit` e `commit-msg` oferecidos; Dependabot; repositório privado;
-plugins do stack (Vercel, Supabase, Chrome DevTools, Impeccable) e skills do ecossistema
-que o nível pede, do repositório original e varridos. Tudo que muda a máquina da pessoa
+plugins do stack e skills que o nível pede (em N3 e N4, `security-audit` e SkillSpector),
+do repositório original e varridos. Tudo que muda a máquina da pessoa
 espera o sim dela.
 
-Comandos e o que cada resposta decide:
+Comandos:
 [fluxo-spec-driven.md](references/fluxo-spec-driven.md) ·
 [bootstrap-do-ambiente.md](references/bootstrap-do-ambiente.md) ·
 [segredos-e-configuracao.md](references/segredos-e-configuracao.md) ·
@@ -169,7 +166,8 @@ Carregue a referência **antes** de fazer o trabalho, não depois que ele falhar
 | Organizar camadas, escolher um padrão de projeto, tratar erro, escrever teste unitário | [codigo-limpo-e-padroes.md](references/codigo-limpo-e-padroes.md) |
 | Desenhar ou revisar uma tela, um formulário, a acessibilidade, o desempenho percebido | [interface-usavel-e-acessivel.md](references/interface-usavel-e-acessivel.md) |
 | Dividir o trabalho entre agentes, chamar um especialista, rodar verificação independente | [squad-multiagente.md](references/squad-multiagente.md) |
-| Instalar, atualizar ou usar uma skill ou plugin de terceiro (Vercel, Supabase, Cloudflare, NVIDIA) | [skills-do-ecossistema.md](references/skills-do-ecossistema.md) |
+| Instalar, atualizar ou usar skill ou plugin de terceiro | [skills-do-ecossistema.md](references/skills-do-ecossistema.md) |
+| Auditar a segurança, inclusive de app que já existe (N3 e N4: `security-audit` e SkillSpector obrigatórios) | [skills-do-ecossistema.md](references/skills-do-ecossistema.md) §5 |
 | Definir uma rota, nomear uma URL, renomear uma existente, tratar 404 e redirecionamento | [rotas-e-urls.md](references/rotas-e-urls.md) |
 | Investigar um build que falhou na Vercel, ler log de deploy, conectar-se à conta | [vercel-build-e-correcao.md](references/vercel-build-e-correcao.md) |
 | Escrever qualquer texto que o usuário vai ler: botão, erro, rótulo, estado vazio, e-mail | [linguagem-e-texto-da-interface.md](references/linguagem-e-texto-da-interface.md) |

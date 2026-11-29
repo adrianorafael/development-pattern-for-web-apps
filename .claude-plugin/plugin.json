@@ -1,6 +1,6 @@
 {
   "name": "development-pattern-for-web-apps",
-  "version": "2.3.2",
+  "version": "2.4.0",
   "description": "Guarda-corpo para construir apps web pessoais em Next.js + Tailwind + Supabase na Vercel com agentes de IA. Squad em que quem escreve não aprova: oito papéis especialistas (arquiteto, desenvolvedor, designer de UX, QA, segurança, revisor de código, documentador, release) e um verificador único para projetos simples. SQL e filtros sempre parametrizados, RLS em toda tabela, login pelo Supabase Auth, Storage privado, segredos fora do repositório e do chat, repositório privado por padrão; código limpo e padrões de projeto; usabilidade, Gestalt, WCAG 2.2 AA e Core Web Vitals; teste unitário do desenvolvedor e integrado do QA; skills oficiais da Vercel, Supabase, Cloudflare e NVIDIA varridas antes de instalar; migrações compatíveis com o Instant Rollback, com os comandos do CLI do Supabase 3.x; documentação técnica e de manutenção; e um roteiro de testes em Markdown para o Claude Cowork executar QA e regressão no preview.",
   "author": {
     "name": "adrianorafael",
