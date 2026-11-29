@@ -96,7 +96,7 @@ ou CLI com token?
 Antes do primeiro commit: pasta isolada; nível e squad definidos; `.gitignore`,
 `.env.example` e `lib/env.ts`; os quatro scanners copiados para `scripts/scan/`; primeira
 varredura; hooks `pre-commit` e `commit-msg` oferecidos; Dependabot; repositório privado;
-plugins do stack e skills que o nível pede (em N3 e N4, `security-audit` e SkillSpector),
+plugins do stack (Vercel, Supabase, Chrome DevTools, Impeccable) e skills que o nível pede (em N3 e N4, `security-audit` e SkillSpector),
 do repositório original e varridos. Tudo que muda a máquina da pessoa
 espera o sim dela.
 

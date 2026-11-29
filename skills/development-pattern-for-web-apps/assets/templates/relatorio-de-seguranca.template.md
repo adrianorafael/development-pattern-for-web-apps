@@ -36,7 +36,7 @@ A conclusão informa a decisão; quem abre o portão é a pessoa.
 
 Em N3 e N4, `security-audit` "não instalada" ou SkillSpector ausente **não fecha este
 relatório**: ele sai com o título "Relatório parcial" e o portão não abre
-([skills-do-ecossistema.md](../references/skills-do-ecossistema.md) §5). Seguir sem eles
+(`references/skills-do-ecossistema.md` §5, na skill). Seguir sem eles
 é decisão da pessoa, registrada aqui com o nome dela.
 
 Skill com veredito de rejeição não aparece aqui: ela não foi instalada. O
