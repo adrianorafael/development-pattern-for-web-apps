@@ -167,7 +167,7 @@ Carregue a referência **antes** de fazer o trabalho, não depois que ele falhar
 | Desenhar ou revisar uma tela, um formulário, a acessibilidade, o desempenho percebido | [interface-usavel-e-acessivel.md](references/interface-usavel-e-acessivel.md) |
 | Dividir o trabalho entre agentes, chamar um especialista, rodar verificação independente | [squad-multiagente.md](references/squad-multiagente.md) |
 | Instalar, atualizar ou usar skill ou plugin de terceiro | [skills-do-ecossistema.md](references/skills-do-ecossistema.md) |
-| Auditar a segurança, inclusive de app que já existe (N3 e N4: `security-audit` e SkillSpector obrigatórios) | [skills-do-ecossistema.md](references/skills-do-ecossistema.md) §5 |
+| Auditar a segurança, inclusive de app que já existe (N3 e N4: sem `security-audit` e SkillSpector, o relatório não fecha) | [skills-do-ecossistema.md](references/skills-do-ecossistema.md) §5 |
 | Definir uma rota, nomear uma URL, renomear uma existente, tratar 404 e redirecionamento | [rotas-e-urls.md](references/rotas-e-urls.md) |
 | Investigar um build que falhou na Vercel, ler log de deploy, conectar-se à conta | [vercel-build-e-correcao.md](references/vercel-build-e-correcao.md) |
 | Escrever qualquer texto que o usuário vai ler: botão, erro, rótulo, estado vazio, e-mail | [linguagem-e-texto-da-interface.md](references/linguagem-e-texto-da-interface.md) |
